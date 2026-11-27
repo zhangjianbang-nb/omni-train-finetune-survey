@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omni 模型训练与微调方法调研（2025–2026）</title>
+<meta name="description" content="全模态（omni）大模型的预训练、后训练与微调方法调研：Qwen2.5/3-Omni、MiniCPM-o、Baichuan-Omni、Step-Audio 2、GLM-4-Voice、Kimi-Audio、Moshi、Phi-4-Multimodal 等 14 个模型。">
+<style>
+:root {
+  --paper: #fbf9f6;
+  --paper-2: #f4efe7;
+  --ink: #16130f;
+  --muted: #6f665b;
+  --accent: #0e7490;
+  --accent-2: #b45309;
+  --line: #e6ded2;
+  --code-bg: #1c2430;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Noto Sans CJK SC", "Noto Sans SC", -apple-system, "Segoe UI", sans-serif;
+  font-size: 17px;
+  line-height: 1.85;
+  -webkit-font-smoothing: antialiased;
+}
+#progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 0%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  z-index: 100; transition: width .08s linear;
+}
+.hero {
+  background:
+    radial-gradient(1200px 500px at 15% -10%, rgba(14,116,144,.35), transparent 60%),
+    radial-gradient(900px 400px at 85% 0%, rgba(180,83,9,.25), transparent 55%),
+    #0d1418;
+  color: #f7f3ea;
+  padding: 84px 24px 64px;
+  border-bottom: 1px solid #223038;
+}
+.hero-inner { max-width: 1080px; margin: 0 auto; }
+.eyebrow {
+  font-size: 12px; letter-spacing: .22em; text-transform: uppercase;
+  color: #7dd3c8; margin-bottom: 18px; font-weight: 600;
+}
+.hero h1 {
+  font-family: "Noto Serif CJK SC", "Noto Serif SC", serif;
+  font-size: clamp(30px, 4.6vw, 52px);
+  line-height: 1.25; margin: 0 0 18px; font-weight: 700;
+  letter-spacing: .01em;
+}
+.hero .sub {
+  max-width: 760px; color: #c9c2b6; font-size: 17px; line-height: 1.8;
+}
+.hero .sub strong { color: #f0b46a; font-weight: 600; }
+.stats {
+  display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px;
+}
+.stat {
+  border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.04);
+  border-radius: 999px; padding: 10px 18px;
+  display: flex; align-items: baseline; gap: 8px;
+  font-size: 13px; color: #cfc7bb;
+}
+.stat b { font-size: 20px; color: #7dd3c8; font-weight: 700; }
+.layout {
+  max-width: 1180px; margin: 0 auto; padding: 0 24px;
+  display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 48px;
+  align-items: start;
+}
+nav.toc {
+  position: sticky; top: 28px; max-height: calc(100vh - 56px);
+  overflow-y: auto; padding: 26px 0 40px; font-size: 13.5px;
+  border-right: 1px solid var(--line); padding-right: 18px;
+}
+nav.toc .toc-title {
+  font-size: 11px; letter-spacing: .2em; color: var(--muted);
+  text-transform: uppercase; margin-bottom: 14px; font-weight: 700;
+}
+nav.toc ul { list-style: none; margin: 0; padding: 0; }
+nav.toc ul ul { padding-left: 14px; margin-top: 4px; }
+nav.toc li { margin: 2px 0; }
+nav.toc a {
+  color: #4d453b; text-decoration: none; display: block;
+  padding: 5px 8px; border-radius: 6px; line-height: 1.5;
+}
+nav.toc a:hover { background: var(--paper-2); color: var(--accent); }
+nav.toc > ul > li > a { font-weight: 600; color: #2b2620; }
+nav.toc ul ul a { font-size: 12.5px; color: #6f665b; }
+main { padding: 42px 0 100px; max-width: 880px; min-width: 0; overflow-wrap: break-word; }
+main code { overflow-wrap: anywhere; }
+main pre, main .table-wrap { max-width: 100%; }
+main h1 { display: none; }
+main h2 {
+  font-family: "Noto Serif CJK SC", "Noto Serif SC", serif;
+  font-size: 30px; line-height: 1.35; margin: 72px 0 20px;
+  padding-top: 26px; border-top: 1px solid var(--line);
+  letter-spacing: .01em; font-weight: 700;
+}
+main h2:first-of-type { border-top: none; margin-top: 0; padding-top: 0; }
+main h3 {
+  font-family: "Noto Serif CJK SC", "Noto Serif SC", serif;
+  font-size: 21px; margin: 42px 0 12px; font-weight: 700; color: #1f1a14;
+}
+main h4 { font-size: 17px; margin: 28px 0 10px; color: #2b2620; }
+main p { margin: 0 0 18px; }
+main strong { font-weight: 700; color: #0f0d0a; }
+main a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(14,116,144,.28); }
+main a:hover { border-bottom-color: var(--accent); }
+main ul, main ol { margin: 0 0 20px; padding-left: 24px; }
+main li { margin: 6px 0; }
+main blockquote {
+  margin: 24px 0; padding: 16px 20px;
+  background: #eef6f6; border-left: 4px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: #1f3d42; font-size: 16px;
+}
+main blockquote p:last-child { margin-bottom: 0; }
+.table-wrap {
+  overflow-x: auto; margin: 24px 0; border: 1px solid var(--line);
+  border-radius: var(--radius); background: #fff;
+}
+table {
+  border-collapse: collapse; width: 100%; font-size: 13.5px;
+  line-height: 1.65; min-width: 560px;
+}
+thead th {
+  background: var(--paper-2); text-align: left; font-weight: 700;
+  color: #2b2620; padding: 11px 13px; border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+tbody td { padding: 10px 13px; border-bottom: 1px solid #f0eae1; vertical-align: top; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:nth-child(even) { background: #fcfaf7; }
+code {
+  font-family: "Noto Sans Mono CJK SC", "JetBrains Mono", ui-monospace, monospace;
+  font-size: 13px; background: #eee7dc; padding: 2px 6px;
+  border-radius: 5px; color: #6b3b0a;
+}
+pre {
+  background: var(--code-bg); color: #dbe4ee; padding: 20px 22px;
+  border-radius: var(--radius); overflow-x: auto; margin: 24px 0;
+  font-size: 12.8px; line-height: 1.7;
+  border: 1px solid #2c3845;
+}
+pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+hr { border: none; border-top: 1px solid var(--line); margin: 46px 0; }
+.footer {
+  border-top: 1px solid var(--line); background: var(--paper-2);
+  padding: 36px 24px; color: var(--muted); font-size: 13px;
+}
+.footer-inner { max-width: 1080px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; }
+.badge {
+  display: inline-block; font-size: 11px; letter-spacing: .08em;
+  padding: 3px 9px; border-radius: 999px; background: #e6f4f1;
+  color: #0e7490; border: 1px solid #cfe9e4; margin-right: 6px;
+}
+@media (max-width: 920px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  nav.toc { display: none; }
+  main { padding-top: 24px; }
+  .hero { padding: 56px 20px 44px; }
+}
+@media print {
+  @page { size: A4; margin: 18mm 15mm 20mm; }
+  #progress, nav.toc, .hero .stats { display: none; }
+  .hero { background: #fff; color: #000; padding: 0 0 20px; border-bottom: 1px solid #ccc; }
+  .hero .sub, .eyebrow { color: #444; }
+  body { font-size: 11pt; }
+  main h2, main h3, main h4 { page-break-after: avoid; break-after: avoid; }
+  main p { orphans: 3; widows: 3; }
+  thead { display: table-header-group; }
+  .table-wrap { page-break-inside: auto; }
+  tr { page-break-inside: avoid; }
+  pre, blockquote { page-break-inside: avoid; }
+  .appendix { page-break-before: always; page-break-inside: avoid; }
+  .footer { display: none; }
+  main { max-width: none; }
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">Survey · Omni-Modal LLM · 2025–2026</div>
+    <h1>Omni 模型训练与微调方法调研</h1>
+    <p class="sub">从 <strong>模态对齐</strong> 到 <strong>联合预训练</strong>，从 <strong>SFT / 蒸馏 / RL</strong> 到 <strong>说话人微调</strong>：拆解 14 个开源 omni 模型的训练配方，并给出 ms-swift / LLaMA-Factory / MiniCPM-o 的可执行微调命令。</p>
+    <div class="stats">
+      <div class="stat"><b>14</b><span>篇论文/技术报告</span></div>
+<div class="stat"><b>13</b><span>个模型案例卡</span></div>
+<div class="stat"><b>4</b><span>类微调框架/脚本</span></div>
+<div class="stat"><b>9,225</b><span>汉字正文</span></div>
+    </div>
+  </div>
+</header>
+<div class="layout">
+  <nav class="toc">
+    <div class="toc-title">目录</div>
+    <div class="toc">
+<ul>
+<li><a href="#_1">摘要：十条判断</a></li>
+<li><a href="#_2">第一章 范围与方法</a><ul>
+<li><a href="#11-omni">1.1 什么算 omni</a></li>
+<li><a href="#12">1.2 选样与证据等级</a></li>
+<li><a href="#13">1.3 口径声明</a></li>
+</ul>
+</li>
+<li><a href="#_3">第二章 架构骨架：训练视角</a><ul>
+<li><a href="#21">2.1 四件套</a></li>
+<li><a href="#22">2.2 三条架构路线</a></li>
+<li><a href="#23-token-rate">2.3 Token rate 决定训练成本</a></li>
+<li><a href="#24">2.4 为什么「阶段」比「架构」更值得抄</a></li>
+</ul>
+</li>
+<li><a href="#_4">第三章 预训练：渐进式模态注入</a><ul>
+<li><a href="#31-llm">3.1 阶段一：模态对齐（冻结 LLM）</a></li>
+<li><a href="#32">3.2 阶段二：联合预训练（解冻全部）</a></li>
+<li><a href="#33">3.3 阶段三：长上下文</a></li>
+<li><a href="#34">3.4 阶段四：退火/冷却</a></li>
+<li><a href="#35">3.5 数据从哪里来</a></li>
+<li><a href="#36">3.6 配比的三条经验</a></li>
+</ul>
+</li>
+<li><a href="#sft-rl">第四章 后训练：SFT → 蒸馏 → RL → 音色</a><ul>
+<li><a href="#41-thinker">4.1 Thinker 的后训练</a></li>
+<li><a href="#42-talker-omni">4.2 Talker 的后训练：omni 独有的四阶段</a></li>
+<li><a href="#43-omni">4.3 蒸馏：把大 omni 压小</a></li>
+<li><a href="#44-rl">4.4 RL 与偏好优化：四种用法</a></li>
+<li><a href="#45-speaker-fine-tuning">4.5 说话人微调（Speaker Fine-Tuning）</a></li>
+<li><a href="#46">4.6 口语化数据构造：被低估的一步</a></li>
+</ul>
+</li>
+<li><a href="#lora">第五章 微调实战：从全参到 LoRA</a><ul>
+<li><a href="#51">5.1 先分清四类微调目标</a></li>
+<li><a href="#52">5.2 冻结策略矩阵</a></li>
+<li><a href="#53-ms-swiftqwen-omni">5.3 ms-swift：Qwen 系 omni 的官方推荐路径</a></li>
+<li><a href="#54-llama-factoryminicpm-o-lora">5.4 LLaMA-Factory：MiniCPM-o 的 LoRA / 全参</a></li>
+<li><a href="#55-minicpm-o-lora">5.5 MiniCPM-o 官方脚本：LoRA + 部分解冻</a></li>
+<li><a href="#56-schema">5.6 数据格式：三种主流 schema</a></li>
+<li><a href="#57">5.7 显存预算（官方脚本口径）</a></li>
+<li><a href="#58">5.8 微调避坑清单</a></li>
+</ul>
+</li>
+<li><a href="#_5">第六章 十三个模型案例卡</a><ul>
+<li><a href="#61-qwen25-omniarxiv250320215">6.1 Qwen2.5-Omni（arXiv:2503.20215）</a></li>
+<li><a href="#62-qwen3-omniarxiv250917765">6.2 Qwen3-Omni（arXiv:2509.17765）</a></li>
+<li><a href="#63-minicpm-o-45arxiv260427393">6.3 MiniCPM-o 4.5（arXiv:2604.27393）</a></li>
+<li><a href="#64-baichuan-omni-15arxiv250115368">6.4 Baichuan-Omni-1.5（arXiv:2501.15368）</a></li>
+<li><a href="#65-step-audio-2arxiv250716632">6.5 Step-Audio 2（arXiv:2507.16632）</a></li>
+<li><a href="#66-glm-4-voicearxiv241202612">6.6 GLM-4-Voice（arXiv:2412.02612）</a></li>
+<li><a href="#67-vita-15arxiv250101957">6.7 VITA-1.5（arXiv:2501.01957）</a></li>
+<li><a href="#68-kimi-audioarxiv250418425">6.8 Kimi-Audio（arXiv:2504.18425）</a></li>
+<li><a href="#69-moshiarxiv241000037">6.9 Moshi（arXiv:2410.00037）</a></li>
+<li><a href="#610-phi-4-multimodalarxiv250301743">6.10 Phi-4-Multimodal（arXiv:2503.01743）</a></li>
+<li><a href="#611-llama-omni-llama-omni-2arxiv240906666-250502625">6.11 LLaMA-Omni / LLaMA-Omni 2（arXiv:2409.06666 / 2505.02625）</a></li>
+<li><a href="#612-olaarxiv250204328">6.12 Ola（arXiv:2502.04328）</a></li>
+<li><a href="#613-ming-omniarxiv250609344">6.13 Ming-Omni（arXiv:2506.09344）</a></li>
+</ul>
+</li>
+<li><a href="#_6">第七章 横向对比</a><ul>
+<li><a href="#71">7.1 训练配方总表</a></li>
+<li><a href="#72">7.2 微调友好度</a></li>
+</ul>
+</li>
+<li><a href="#_7">第八章 失败模式与避坑清单</a><ul>
+<li><a href="#81-modality-conflict">8.1 模态冲突（modality conflict）</a></li>
+<li><a href="#82-catastrophic-forgetting">8.2 灾难性遗忘（catastrophic forgetting）</a></li>
+<li><a href="#83-speech-hallucination">8.3 语音幻觉（speech hallucination）</a></li>
+<li><a href="#84-eos">8.4 终止行为异常（EOS / 重复生成）</a></li>
+<li><a href="#85">8.5 长音频/长视频退化</a></li>
+<li><a href="#86">8.6 数据噪声与合成数据偏差</a></li>
+<li><a href="#87">8.7 评估口径错误</a></li>
+<li><a href="#88">8.8 工程坑</a></li>
+</ul>
+</li>
+<li><a href="#20262027">第九章 2026–2027 趋势判断</a></li>
+<li><a href="#_8">第十章 参考文献与数据来源</a><ul>
+<li><a href="#101">10.1 论文</a></li>
+<li><a href="#102">10.2 官方仓库与微调脚本</a></li>
+<li><a href="#103">10.3 数据来源与核验</a></li>
+<li><a href="#104">10.4 本报告不覆盖的内容</a></li>
+</ul>
+</li>
+<li><a href="#a">附录 A 一页速查</a></li>
+</ul>
+</div>
+
+  </nav>
+  <main>
+    <h1 id="omni-20252026">Omni 模型训练与微调方法调研（2025–2026）</h1>
+<blockquote>
+<p>调研对象：以「文本 + 图像 + 音频 + 视频输入，文本 + 语音输出」为核心的全模态（omni-modal）大模型。覆盖 14 个有公开训练细节的模型/技术报告，以及 ms-swift、LLaMA-Factory、MiniCPM-o 官方微调脚本。所有训练超参、数据量、阶段划分均取自论文正文或官方仓库；论文未报告的项写「未报告」，不做推测。</p>
+</blockquote>
+<hr />
+<h2 id="_1">摘要：十条判断</h2>
+<ol>
+<li>
+<p><strong>主流 omni 训练是「渐进式模态注入」，不是一次性联合训练。</strong> 除 Qwen3-Omni 在早期文本预训练就混入多模态数据外，Baichuan-Omni-1.5、VITA-1.5、Ola、MiniCPM-o 4.5 都采用「先视觉、再音频、最后联合」的分阶段路线。分阶段不是为了省算力，而是为了隔离模态冲突。</p>
+</li>
+<li>
+<p><strong>阶段一几乎都冻结 LLM，只训 adapter（或 adapter + encoder）。</strong> Qwen2.5-Omni、Qwen3-Omni、Baichuan-Omni-1.5、Kimi-Audio、Step-Audio 2、MiniCPM-o 4.5 的第一阶段都冻结主干。Qwen3-Omni 还明确放弃「encoder + adapter 联合训练」的旧做法，理由是冻结 LLM 时 encoder 会去补偿 LLM 的能力缺口，反而损害感知能力。</p>
+</li>
+<li>
+<p><strong>「不退化」的关键是文本数据占比。</strong> Qwen3-Omni 的 2T 预训练里文本 0.57T、音频 0.77T、图像 0.82T；Baichuan-Omni-1.5 的图像阶段纯文本占 40%；GLM-4-Voice 固定 30% 文本采样；Kimi-Audio 以 1:7:1:1:1:1:2 的任务权重预训练。文本不是「顺便保留」，而是防止语言能力被多模态梯度冲掉的锚。</p>
+</li>
+<li>
+<p><strong>语音生成是独立的一条训练流水线。</strong> Qwen2.5-Omni 的 Talker 训 3 阶段（上下文续写 → DPO → 多说话人指令微调）；Qwen3-Omni 的 Talker 训 4 阶段（大规模语音 → CPT + 长上下文 → 多语 DPO → 说话人微调）。理解与生成分开训，是 2025–2026 最稳定的工程解法。</p>
+</li>
+<li>
+<p><strong>单码本 vs 多码本是一条真实的分叉。</strong> GLM-4-Voice 用 12.5 Hz 单码本、175 bps，架构改动最小；Qwen3-Omni 转向多码本 + MTP（多 token 预测）残差码本，Code2Wav 用轻量 ConvNet 取代 DiT，首包延迟理论值 234 ms。单码本简单但音质上限低，多码本音质好但训练与解码复杂。</p>
+</li>
+<li>
+<p><strong>微调友好度主要由架构决定。</strong> Phi-4-Multimodal 把 LLM 完全冻结、只挂模态专用 LoRA（视觉 370M + 音频 460M），是「加模态不掉文本能力」的最干净证据；反过来，全参微调 omni 模型最容易出现灾难性遗忘，官方脚本通常建议冻结 vision tower、只训 LoRA 或部分模块。</p>
+</li>
+<li>
+<p><strong>LoRA 在 omni 上，rank 不是第一变量。</strong> ms-swift 的 omni SFT 示例里 rank=8、alpha=32、<code>target_modules=all-linear</code>，但同时要求 <code>freeze_vit=true</code>、<code>freeze_aligner=true</code>。真正决定成败的是「冻哪些模块」和「数据是否覆盖目标模态」，而不是把 rank 从 8 调到 64。</p>
+</li>
+<li>
+<p><strong>数据格式已经收敛。</strong> 训练侧统一为 ChatML（Qwen 系）或 messages JSON（LLaMA-Factory / MiniCPM-o）；多模态占位符 <code>&lt;image&gt;</code>、<code>&lt;video&gt;</code>、<code>&lt;audio&gt;</code> 决定特征插入位置；音频输出需要单独的开关（ms-swift 的 <code>ENABLE_AUDIO_OUTPUT</code>）。</p>
+</li>
+<li>
+<p><strong>评估口径不统一是最大坑。</strong> WER/CER、主观音质、副语言（情绪/韵律）、端到端延迟必须分开报；把 ASR 的 WER 当作「omni 能力」、把 TTS 的 MOS 当作「理解能力」，都会得出错误结论。</p>
+</li>
+<li>
+<p><strong>2026 的方向是「全双工 + 流式 + 端到端可微」。</strong> MiniCPM-o 4.5 把全部可学习组件（编码器 → LLM → 语音 token 解码器，约 9B）做成 token 级可微连接，用 Omni-Flow 把输入输出对齐到同一时间轴；Qwen3-Omni 把音频输入输出都压到 12.5 Hz、用 MTP + ConvNet 做流式。训练方法的重心正从「堆阶段」转向「时间对齐与流式监督」。</p>
+</li>
+</ol>
+<hr />
+<h2 id="_2">第一章 范围与方法</h2>
+<h3 id="11-omni">1.1 什么算 omni</h3>
+<p>本报告采用工程定义：<strong>同一个模型 checkpoint 同时接受文本、图像、音频、视频（含音轨）输入，并至少能输出文本与语音</strong>。只做「图像 + 文本」的是多模态 LLM（MLLM），只做「音频 + 文本」的是音频 LLM（LALM），都不算 omni。按这个口径，GPT-4o、Gemini 属于闭源 omni；开源侧的代表是 Qwen2.5-Omni / Qwen3-Omni、MiniCPM-o、Baichuan-Omni-1.5、VITA-1.5、Step-Audio 2、GLM-4-Voice、Kimi-Audio、Moshi、LLaMA-Omni 系列、Ola、Ming-Omni、Phi-4-Multimodal。</p>
+<h3 id="12">1.2 选样与证据等级</h3>
+<p>本报告选了 14 个有公开训练章节的模型/报告，按证据强度分三档：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>档位</th>
+<th>含义</th>
+<th>本报告中的例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A 档</td>
+<td>论文给出阶段划分、数据量、学习率、冻结策略</td>
+<td>Qwen2.5-Omni、Qwen3-Omni、Baichuan-Omni-1.5、Step-Audio 2、Kimi-Audio、Moshi、Phi-4-Multimodal、LLaMA-Omni 1/2、GLM-4-Voice、VITA-1.5、Ola</td>
+</tr>
+<tr>
+<td>B 档</td>
+<td>论文给出阶段划分与部分超参，细节在附录/仓库</td>
+<td>MiniCPM-o 4.5、Ming-Omni</td>
+</tr>
+<tr>
+<td>C 档</td>
+<td>只有架构与定性描述，训练细节未公开</td>
+<td>闭源模型（GPT-4o、Gemini），本报告只在对比时提及，不作为训练配方依据</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="13">1.3 口径声明</h3>
+<ul>
+<li>所有 token 数、小时数、学习率、batch size、阶段数均取自论文正文；论文写「约」的保留「约」。</li>
+<li>「未报告」表示论文没有给出该数字，不代表作者没做。</li>
+<li>不同论文的「阶段」编号不统一（有的把 SFT 算第 4 阶段，有的算后训练第 1 阶段），本报告按<strong>功能</strong>统一命名：模态对齐 → 联合预训练 → 长上下文 → 后训练（SFT/蒸馏/RL/音色）。</li>
+<li>本报告不比较「谁最强」：评测集、解码配置、裁判模型都不同，跨论文排名没有可比性。</li>
+</ul>
+<hr />
+<h2 id="_3">第二章 架构骨架：训练视角</h2>
+<h3 id="21">2.1 四件套</h3>
+<p>几乎所有开源 omni 都能拆成四个可训练部件：</p>
+<pre><code>输入侧：模态编码器（vision encoder / audio encoder） → 适配器（projector / adaptor） → LLM 主干
+输出侧：文本头（LLM 自带） + 语音生成头（Talker / speech decoder / audio head） → 声码器（vocoder / flow matching / DiT）
+</code></pre>
+<p>训练方法的所有差异，本质上是在回答四个问题：</p>
+<ol>
+<li><strong>编码器冻不冻？</strong> 冻 → 省算力、保预训练表征；不冻 → 适配下游分布，但容易漂移。</li>
+<li><strong>适配器怎么训？</strong> 先单独对齐（caption/ASR），再联合；Qwen3-Omni 明确反对 encoder+adapter 同时训。</li>
+<li><strong>LLM 什么时候解冻？</strong> 主流是阶段一冻结、阶段二全解冻；Phi-4 则全程冻结。</li>
+<li><strong>语音头怎么训？</strong> 独立流水线：先学「文本→语音 token」的单调映射，再用偏好优化稳定，最后做说话人微调。</li>
+</ol>
+<h3 id="22">2.2 三条架构路线</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>路线</th>
+<th>代表</th>
+<th>训练含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Thinker–Talker 双流</strong></td>
+<td>Qwen2.5-Omni、Qwen3-Omni</td>
+<td>理解（Thinker）与语音生成（Talker）解耦，Talker 吃 Thinker 的隐状态；两套训练目标、两套数据配比，可以分别调</td>
+</tr>
+<tr>
+<td><strong>单流交错</strong></td>
+<td>Moshi、GLM-4-Voice、MiniCPM-o 4.5（Omni-Flow）</td>
+<td>文本 token 与语音 token 在同一序列里按时间交错，一个 next-token 目标覆盖两种模态；训练简单，但要做延迟模式/时间对齐监督</td>
+</tr>
+<tr>
+<td><strong>冻结 LLM + 模态 LoRA</strong></td>
+<td>Phi-4-Multimodal</td>
+<td>LLM 完全不动，每个模态挂一套 LoRA + 路由器；加模态不影响文本能力，代价是 LoRA 容量与路由设计</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="23-token-rate">2.3 Token rate 决定训练成本</h3>
+<p>音频的 token rate 是 omni 训练里最容易被低估的变量。1 小时音频在不同编码器下的 token 数：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型/编码器</th>
+<th>帧率</th>
+<th>1 小时 token 数（约）</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Whisper-large-v3（Qwen2.5-Omni）</td>
+<td>25 Hz（40 ms/帧）</td>
+<td>90,000</td>
+<td>128 通道 mel，25 ms 窗、10 ms  hop</td>
+</tr>
+<tr>
+<td>Qwen3-Omni AuT</td>
+<td>12.5 Hz</td>
+<td>45,000</td>
+<td>20M 小时监督音频从零训，0.6B</td>
+</tr>
+<tr>
+<td>GLM-4-Voice tokenizer</td>
+<td>12.5 Hz</td>
+<td>45,000</td>
+<td>单码本，175 bps</td>
+</tr>
+<tr>
+<td>Kimi-Audio</td>
+<td>12.5 Hz</td>
+<td>45,000</td>
+<td>语义 token + 连续声学特征双轨</td>
+</tr>
+<tr>
+<td>Step-Audio 2</td>
+<td>12.5 Hz</td>
+<td>45,000</td>
+<td>编码器 25 Hz，adaptor 2× 下采样</td>
+</tr>
+<tr>
+<td>MiniCPM-o 4.5</td>
+<td>10 Hz</td>
+<td>36,000</td>
+<td>Whisper Medium 50 tokens/s，MLP 5× 压缩</td>
+</tr>
+<tr>
+<td>Phi-4-Multimodal</td>
+<td>12.5 Hz（80 ms）</td>
+<td>45,000</td>
+<td>750 tokens/分钟</td>
+</tr>
+<tr>
+<td>Moshi Mimi</td>
+<td>12.5 Hz × 8 码本</td>
+<td>360,000（8 层合计）</td>
+<td>RVQ 8 层，层级 Transformer 逐层预测</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>结论</strong>：把音频帧率从 25 Hz 降到 12.5 Hz，序列长度直接减半；多码本会把「每帧 token 数」乘上码本层数，但换来音质。训练侧的长音频能力，首先受限于这个乘积，而不是 GPU 显存。</p>
+<h3 id="24">2.4 为什么「阶段」比「架构」更值得抄</h3>
+<p>同一代架构（编码器 + 适配器 + LLM + 语音头）在不同论文里差距最大的不是结构图，而是：</p>
+<ul>
+<li>阶段一用多少数据、冻哪些参数；</li>
+<li>阶段二的数据配比（文本占多少）；</li>
+<li>长上下文阶段把序列从 8k 拉到 32k/64k 的时机；</li>
+<li>语音头是「先 ICL 再 DPO」还是「直接 SFT」。</li>
+</ul>
+<p>这些配方在论文里通常写在 3–4 页的训练章节，但对复现的影响大于任何一层网络结构。</p>
+<hr />
+<h2 id="_4">第三章 预训练：渐进式模态注入</h2>
+<h3 id="31-llm">3.1 阶段一：模态对齐（冻结 LLM）</h3>
+<p>这一阶段的目标不是「教会模型任务」，而是「把新模态投影到 LLM 已经理解的语义空间」。共同做法：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>冻结范围</th>
+<th>可训练部分</th>
+<th>数据</th>
+<th>学习率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-Omni</td>
+<td>LLM</td>
+<td>视觉/音频 encoder + adapter（先 adapter 再 encoder）</td>
+<td>audio-text、image-text 对</td>
+<td>未报告</td>
+</tr>
+<tr>
+<td>Qwen3-Omni</td>
+<td>LLM</td>
+<td>encoder + adapter 分开训</td>
+<td>audio-text、image-text 对</td>
+<td>未报告</td>
+</tr>
+<tr>
+<td>Baichuan-Omni-1.5（图像 S1）</td>
+<td>LLM + vision encoder</td>
+<td>visual projector</td>
+<td>LAION-5B 等 caption</td>
+<td>1e-3</td>
+</tr>
+<tr>
+<td>Baichuan-Omni-1.5（音频 S1）</td>
+<td>LLM + 视觉 + audio tokenizer</td>
+<td>audio embedding + audio head</td>
+<td>ASR/TTS/INTLV/ITTS</td>
+<td>1e-4</td>
+</tr>
+<tr>
+<td>Step-Audio 2</td>
+<td>audio encoder + LLM</td>
+<td>adaptor</td>
+<td>100B ASR tokens</td>
+<td>1e-4 → 2e-5</td>
+</tr>
+<tr>
+<td>Kimi-Audio</td>
+<td>Whisper 特征提取器（前 20% token）</td>
+<td>其余</td>
+<td>多任务预训练</td>
+<td>2e-5 → 2e-6</td>
+</tr>
+<tr>
+<td>MiniCPM-o 4.5（语音预训练）</td>
+<td>预训练组件（Whisper + MiniCPM-V 4.5）</td>
+<td>audio projector、LLM-to-speech projector、speech decoder</td>
+<td>大规模语音</td>
+<td>未报告</td>
+</tr>
+<tr>
+<td>VITA-1.5（Stage 1.1）</td>
+<td>除 visual adapter 外全部</td>
+<td>visual adapter</td>
+<td>20% caption</td>
+<td>未报告</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Qwen3-Omni 的反例最有价值</strong>：它明确写「我们放弃了 encoder 与 adapter 在冻结 LLM 下联合训练的做法，因为这让 encoder 去补偿冻结 LLM 的局限，导致感知能力退化」。这句话是阶段一设计的核心判据：<strong>对齐阶段只应该学「翻译」，不应该学「补偿」</strong>。</p>
+<h3 id="32">3.2 阶段二：联合预训练（解冻全部）</h3>
+<p>解冻之后，数据配比成为主变量。可查到的配方：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>阶段二数据量</th>
+<th>配比/构成</th>
+<th>序列长度</th>
+<th>学习率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-Omni</td>
+<td>800B 图像/视频 + 300B 音频 + 100B 视频含音频</td>
+<td>混合多模态 + 纯文本</td>
+<td>8,192</td>
+<td>未报告</td>
+</tr>
+<tr>
+<td>Qwen3-Omni</td>
+<td>约 2T：文本 0.57T、音频 0.77T、图像 0.82T、视频 0.05T、视频-音频 0.05T</td>
+<td>单模态 + 跨模态混合</td>
+<td>8,192</td>
+<td>未报告</td>
+</tr>
+<tr>
+<td>Baichuan-Omni-1.5（音频 S2）</td>
+<td>887k 小时语音-文本</td>
+<td>音频 0.2 / 图像 0.4 / 纯文本 0.4</td>
+<td>未报告</td>
+<td>1e-5</td>
+</tr>
+<tr>
+<td>GLM-4-Voice</td>
+<td>1T tokens</td>
+<td>固定 30% 文本；455B 语音-文本交错、31B 纯语音、11B ASR+TTS、10T 文本（0.03 epoch）</td>
+<td>8,192</td>
+<td>6e-5 → 6e-6</td>
+</tr>
+<tr>
+<td>Step-Audio 2（主预训练）</td>
+<td>800B tokens</td>
+<td>文本 400B；ASR 42B、TTS 120B、S2T 8B、T2S 30B、S2T 续写 5B、话语级交错 45B、S2S 对话 150B</td>
+<td>16,384</td>
+<td>2e-5</td>
+</tr>
+<tr>
+<td>Kimi-Audio</td>
+<td>585B audio + 585B text tokens，1 epoch</td>
+<td>任务权重 1:7:1:1:1:1:2</td>
+<td>未报告</td>
+<td>2e-5 → 2e-6</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>读法</strong>：文本占比从 20%（Baichuan 音频阶段）到 50%（Step-Audio 2 主预训练 400/800B）不等，但没有任何一个成功配方把文本压到 10% 以下。Qwen3-Omni 的受控实验进一步给出三条结论：</p>
+<ol>
+<li>早期文本预训练就混入多模态数据，可以让语言能力不退化；</li>
+<li>加入文本能显著提升视觉与音频表现；</li>
+<li>反过来，加入视觉或音频<strong>没有</strong>带来可测量的语言能力提升——所以文本必须单独保量。</li>
+</ol>
+<h3 id="33">3.3 阶段三：长上下文</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>序列长度变化</th>
+<th>数据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-Omni</td>
+<td>8,192 → 32,768</td>
+<td>长音频、长视频</td>
+</tr>
+<tr>
+<td>Qwen3-Omni</td>
+<td>8,192 → 32,768</td>
+<td>提高长音频/长视频比例</td>
+</tr>
+<tr>
+<td>Baichuan-Omni-1.5</td>
+<td>→ 64k</td>
+<td>长语音、长视频流；视频 1 fps、最多 32 帧、单帧最大 560×1120</td>
+</tr>
+<tr>
+<td>Kimi-Audio</td>
+<td>未报告（SFT 支持 30 分钟音频）</td>
+<td>长音频</td>
+</tr>
+</tbody>
+</table></div>
+<p>长上下文阶段不是「把序列拉长再训一遍」：Qwen3-Omni 同时提高长音频/长视频在数据里的比例，否则模型只会用长序列装短样本，学不到长程依赖。</p>
+<h3 id="34">3.4 阶段四：退火/冷却</h3>
+<p>Step-Audio 2 在 800B 主预训练后，再用 200B 高质量文本+音频做 cooldown（24.6B、12.4B、2.4B、3.6B 等音频 token 分项）。这一步的作用与 LLM 预训练的退火一致：用高质量、低噪声数据把学习率与数据分布收窄，为后训练做准备。多数论文不单独写这一阶段，但它是「预训练最后 10% 决定后训练起点」的典型做法。</p>
+<h3 id="35">3.5 数据从哪里来</h3>
+<p>omni 预训练数据基本是四类拼起来的：</p>
+<ol>
+<li><strong>真实配对数据</strong>：ASR（语音-转写）、TTS（文本-语音）、图像-文本、视频-文本。</li>
+<li><strong>交错语料</strong>：把文本语料用 TTS 合成语音，按句子/段落与原文交错（GLM-4-Voice 的 455B 语音-文本交错；Step-Audio 2 的话语级交错续写）。作用是让模型学会「同一语义在两种模态间切换」，而不是只做翻译任务。</li>
+<li><strong>无监督语音</strong>：700k 小时（GLM-4-Voice）、数百万小时（MiniCPM-o 4.5）、20M 小时监督音频（Qwen3-Omni AuT）。无监督数据用来覆盖说话人、口音、环境声，但会带来标签噪声。</li>
+<li><strong>合成对话</strong>：LLaMA-Omni 的 InstructS2S-200K（用 Llama-3-70B 改写指令、生成口语化回复，再用 TTS 合成）；LLaMA-Omni 2 扩展到 200K 多轮对话（Poisson(λ=2) 采样轮数，1–5 轮）。</li>
+</ol>
+<p><strong>合成数据的代价</strong>：TTS 合成语音缺少真实副语言（情绪、停顿、口音），所以论文普遍在合成数据之外再混真实语音；Qwen2.5-Omni 的 Talker 预训练数据含标签噪声与发音错误，直接导致幻觉，才需要后面的 DPO/RL 阶段来稳。</p>
+<h3 id="36">3.6 配比的三条经验</h3>
+<ol>
+<li><strong>文本 ≥ 20%，最好 30–50%</strong>：低于 20% 时语言能力开始掉（Baichuan 音频阶段用 40% 文本是为了「保语言」，不是「学语言」）。</li>
+<li><strong>音频与图像不要同时从零引入</strong>：Baichuan、VITA、Ola 都是先视觉后音频；同时引入会出现「模态冲突」——语音特征与视觉特征差异过大，梯度互相干扰。</li>
+<li><strong>长音频比例要单独调</strong>：Kimi-Audio 的 SFT 对 ASR 数据跑 2–4 epoch，对长音频任务单独加权；Qwen3-Omni 在 S3 才提高长音频比例。</li>
+</ol>
+<hr />
+<h2 id="sft-rl">第四章 后训练：SFT → 蒸馏 → RL → 音色</h2>
+<p>omni 的后训练必须分成两条线看：<strong>理解线（Thinker）</strong> 与 <strong>生成线（Talker / speech decoder）</strong>。两条线的数据、目标函数、阶段数都不同。</p>
+<h3 id="41-thinker">4.1 Thinker 的后训练</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>阶段</th>
+<th>方法</th>
+<th>数据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-Omni</td>
+<td>1 段</td>
+<td>指令微调（ChatML）</td>
+<td>纯文本对话、视觉对话、音频对话、混合模态对话</td>
+</tr>
+<tr>
+<td>Qwen3-Omni</td>
+<td>3 段</td>
+<td>① 轻量 SFT ② 强到弱蒸馏（off-policy + on-policy KL） ③ GSPO</td>
+<td>ChatML 四类对话；蒸馏教师 Qwen3-32B / Qwen3-235B-A22B；奖励 = 规则奖励（数学/代码/指令遵循）+ 模型奖励（LLM-as-judge，Qwen3 / Qwen2.5-VL）</td>
+</tr>
+<tr>
+<td>Baichuan-Omni-1.5</td>
+<td>4.1 / 4.2</td>
+<td>SFT 冻结 audio head 做理解；再只开 audio head + audio embedding 做语音生成</td>
+<td>约 17M 多模态指令对</td>
+</tr>
+<tr>
+<td>MiniCPM-o 4.5</td>
+<td>SFT 两段 + RL</td>
+<td>大规模指令微调 → 高质量人工标注精调 → RL（长度奖励 + 通用奖励模型）</td>
+<td>多模态指令数据；RL 前 480 步不加长度奖励</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Qwen3-Omni 的「强到弱蒸馏」值得单独记</strong>：先 off-policy（教师生成回复，学生学），再 on-policy（学生自己采样，学生 logits 对齐教师 logits，最小化 KL）。这是把大模型的多模态推理能力压进 30B-A3B 的关键步骤，也是 2026 年 omni 后训练里最「LLM 化」的一段。</p>
+<h3 id="42-talker-omni">4.2 Talker 的后训练：omni 独有的四阶段</h3>
+<p>语音生成头不能直接跟 Thinker 一起 SFT，否则文本监督会把语音 token 的分布带偏。主流做法是独立训：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th>Qwen2.5-Omni（3 段）</th>
+<th>Qwen3-Omni（4 段）</th>
+<th>目的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>上下文续写（ICL）：用多模态上下文 + 语音回复做 next-token</td>
+<td>数亿条多模态上下文语音，建立「多模态表示 → 语音」的单调映射</td>
+<td>学会「接着往下说」</td>
+</tr>
+<tr>
+<td>2</td>
+<td>DPO：用 WER + 标点停顿错误率排序 good/bad 语音</td>
+<td>CPT：高质量数据 + 长上下文训练，缓解第一阶段噪声导致的幻觉</td>
+<td>稳、准、不 hallucinate</td>
+</tr>
+<tr>
+<td>3</td>
+<td>多说话人指令微调：指定音色、提升自然度与可控性</td>
+<td>多语偏好对 DPO：提升多语种泛化与系统稳定性</td>
+<td>音色可控</td>
+</tr>
+<tr>
+<td>4</td>
+<td>—</td>
+<td>说话人微调：绑定特定音色，精修自然度/表现力/可控性</td>
+<td>产品级音色</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>为什么第 1 阶段是「续写」而不是「翻译」</strong>：Qwen2.5-Omni 明确写 Talker 学的是「从语义表示到语音的单调映射」，同时用 timbre disentanglement（音色解耦）防止模型把特定声音与罕见文本模式绑定。换句话说，第 1 阶段学的是「怎么说」，不是「说什么」。</p>
+<p><strong>DPO 的奖励怎么来</strong>：Qwen2.5-Omni 用 WER 与标点停顿错误率给样本排序，构造 (x, y_w, y_l) 三元组；Qwen3-Omni 从多语语音样本构造偏好对。这比人工听感标注便宜，且直接优化「可懂度」。</p>
+<h3 id="43-omni">4.3 蒸馏：把大 omni 压小</h3>
+<p>Qwen3-Omni 的 Thinker 蒸馏是 omni 里少见的完整配方：</p>
+<ul>
+<li><strong>Off-policy</strong>：教师模型（Qwen3-32B / Qwen3-235B-A22B）生成回复，学生做 response distillation，先获得基础推理能力；</li>
+<li><strong>On-policy</strong>：学生基于采样 prompt 自己生成，再最小化学生与教师 logits 的 KL；</li>
+<li>蒸馏后再用 GSPO 做 RL，奖励分规则与模型两类。</li>
+</ul>
+<p>这条「SFT → 蒸馏 → RL」的顺序与纯文本 LLM 的后训练已经对齐，说明 omni 的后训练正在收敛到 LLM 的成熟范式。</p>
+<h3 id="44-rl">4.4 RL 与偏好优化：四种用法</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>算法</th>
+<th>用途</th>
+<th>关键数字</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-Omni</td>
+<td>DPO</td>
+<td>Talker 语音稳定性</td>
+<td>奖励 = WER + 标点停顿错误率</td>
+</tr>
+<tr>
+<td>Qwen3-Omni</td>
+<td>GSPO</td>
+<td>多模态综合能力（文本/图像/视频/音频）</td>
+<td>规则奖励 + LLM-as-judge</td>
+</tr>
+<tr>
+<td>Step-Audio 2</td>
+<td>PPO ×2 + GRPO</td>
+<td>① 限制思考长度 ② 学习偏好打分 ③ 提升音频感知</td>
+<td>PPO 60 iter（actor 1e-6 / critic 2.5e-6，global batch 64）→ 120 iter → GRPO 400 iter</td>
+</tr>
+<tr>
+<td>MiniCPM-o 4.5</td>
+<td>RL（自定义奖励）</td>
+<td>推理能力 + 抑制幻觉 + 长度控制</td>
+<td>前 480 步不加长度奖励；长度奖励过猛会拖慢甚至降低准确率</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Step-Audio 2 的两段 PPO 很有代表性</strong>：第一段用二值奖励限制「思考序列」长度（既不能空也不能过长），第二段换成学出来的偏好模型，最后用 GRPO 做音频感知。它解决的是 omni 特有的问题——<strong>推理链在语音场景里不能太长</strong>，否则实时性崩掉。</p>
+<h3 id="45-speaker-fine-tuning">4.5 说话人微调（Speaker Fine-Tuning）</h3>
+<p>Qwen2.5-Omni 与 Qwen3-Omni 都把「说话人微调」作为 Talker 的最后一步：在基础模型上继续训，让 Talker 采用特定音色，同时精修自然度、表现力、可控性。这是「零样本音色克隆」之外的另一种产品化路径——不是让模型从参考音频里学音色，而是把某个音色直接训进权重。</p>
+<p>工程上要注意：说话人微调的数据量通常很小（单说话人高质量录音），学习率要低、步数要少，否则会把前面学到的多说话人能力覆盖掉。Kimi-Audio 的 audio detokenizer 也是同样的三段式：大规模预训练 → 动态 chunk 微调（0.5–3 s）→ 单说话人高质量录音微调。</p>
+<h3 id="46">4.6 口语化数据构造：被低估的一步</h3>
+<p>LLaMA-Omni 的 InstructS2S-200K 给出了一套可复用的构造流程：</p>
+<ol>
+<li><strong>指令改写</strong>：加填充词（hey / so / uh / um）、把数字转成口语形式、把长指令改短；用 Llama-3-70B-Instruct 执行。</li>
+<li><strong>回复改写</strong>：去掉括号、有序列表等 TTS 不可合成的元素；把长回复改短；用同一个 LLM 执行。</li>
+<li><strong>语音合成</strong>：把改写后的指令与回复分别 TTS，形成 <code>&lt;语音指令, 文本回复, 语音回复&gt;</code> 三元组。</li>
+</ol>
+<p>LLaMA-Omni 2 进一步把单轮扩展成多轮：每段对话轮数从 Poisson(λ=2) 采样并截断到 1–5，用 Llama-3.3-70B-Instruct 逐轮生成，再用 fish-speech-1.5 合成语音（指令侧多音色、回复侧固定音色）。</p>
+<p><strong>教训</strong>：直接把文本 SFT 数据拿去做语音 SFT，会得到「书面语朗读」而不是「对话」。口语化改写是语音交互数据的第一步，不是可选项。</p>
+<hr />
+<h2 id="lora">第五章 微调实战：从全参到 LoRA</h2>
+<h3 id="51">5.1 先分清四类微调目标</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>目标</th>
+<th>典型需求</th>
+<th>推荐策略</th>
+<th>数据量级</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>能力增强</strong></td>
+<td>让模型在新领域（医疗、法律、方言）听懂/说好</td>
+<td>LoRA + 冻结 vision/aligner；必要时解冻 LLM</td>
+<td>1k–100k 条</td>
+</tr>
+<tr>
+<td><strong>任务适配</strong></td>
+<td>ASR 转写、音频分类、语音翻译</td>
+<td>冻结 LLM，只训 adapter/head；或小 rank LoRA</td>
+<td>1k–50k 条</td>
+</tr>
+<tr>
+<td><strong>新模态/新语言</strong></td>
+<td>加一种语言、加一种输入模态</td>
+<td>全参或大 rank LoRA + 模态对齐阶段</td>
+<td>100k–1M 条</td>
+</tr>
+<tr>
+<td><strong>音色/风格</strong></td>
+<td>绑定特定说话人、情绪风格</td>
+<td>只训 Talker/speech decoder（冻结 Thinker）</td>
+<td>数百–数千条</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="52">5.2 冻结策略矩阵</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>可训练参数</th>
+<th>适用</th>
+<th>风险</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>全参</strong></td>
+<td>全部</td>
+<td>数据充足、追求上限</td>
+<td>灾难性遗忘；显存高；小数据必过拟合</td>
+</tr>
+<tr>
+<td><strong>LLM + adapter 全参，冻 encoder</strong></td>
+<td>LLM、projector、语音头</td>
+<td>领域适配（视觉/音频分布已接近）</td>
+<td>encoder 不匹配时上限受限</td>
+</tr>
+<tr>
+<td><strong>LoRA（all-linear）+ 冻 ViT/aligner</strong></td>
+<td>LoRA 旁路</td>
+<td>最常见、最稳</td>
+<td>rank 太小欠拟合；target_modules 选错等于没训</td>
+</tr>
+<tr>
+<td><strong>只训 adapter/head</strong></td>
+<td>projector / audio head</td>
+<td>对齐阶段、任务适配</td>
+<td>容量有限，学不了复杂任务</td>
+</tr>
+<tr>
+<td><strong>只训语音头</strong></td>
+<td>Talker / speech decoder</td>
+<td>音色、风格</td>
+<td>不理解新知识，只改「怎么说」</td>
+</tr>
+<tr>
+<td><strong>冻结 LLM + 模态 LoRA</strong></td>
+<td>每模态一套 LoRA</td>
+<td>多模态互不干扰（Phi-4）</td>
+<td>需要路由器；LoRA 容量要够（视觉 370M / 音频 460M）</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>经验法则</strong>：先问「我要改的是理解还是表达」。改理解 → 动 encoder/adapter/LLM；改表达 → 只动语音头。两边一起全参微调，最容易把模型训崩。</p>
+<h3 id="53-ms-swiftqwen-omni">5.3 ms-swift：Qwen 系 omni 的官方推荐路径</h3>
+<p>ms-swift 仓库里有可直接跑的 omni 示例（<code>examples/train/multimodal/omni/</code>、<code>examples/train/grpo/qwen2_5_omni/</code>、<code>examples/models/qwen3_omni/</code>）。以下命令均来自官方脚本，未做改写。</p>
+<h4 id="531-qwen25-omni-7b-lora-sft435gb">5.3.1 Qwen2.5-Omni-7B LoRA SFT（4×35GB）</h4>
+<pre><code class="language-bash"># 4*35GB
+nproc_per_node=4
+
+CUDA_VISIBLE_DEVICES=0,1,2,3 \
+ENABLE_AUDIO_OUTPUT=1 \
+NPROC_PER_NODE=$nproc_per_node \
+VIDEO_MAX_PIXELS=50176 \
+FPS_MAX_FRAMES=12 \
+MAX_PIXELS=1003520 \
+swift sft \
+    --model Qwen/Qwen2.5-Omni-7B \
+    --dataset 'AI-ModelScope/alpaca-gpt4-data-zh#2000' \
+              'AI-ModelScope/LaTeX_OCR:human_handwrite#2000' \
+              'speech_asr/speech_asr_aishell1_trainsets:validation#2000' \
+              'swift/VideoChatGPT:all#2000' \
+    --load_from_cache_file true \
+    --split_dataset_ratio 0.01 \
+    --tuner_type lora \
+    --torch_dtype bfloat16 \
+    --num_train_epochs 1 \
+    --per_device_train_batch_size 1 \
+    --per_device_eval_batch_size 1 \
+    --learning_rate 1e-4 \
+    --lora_rank 8 \
+    --lora_alpha 32 \
+    --target_modules all-linear \
+    --freeze_vit true \
+    --freeze_aligner true \
+    --gradient_accumulation_steps $(expr 16 / $nproc_per_node) \
+    --eval_steps 50 \
+    --save_steps 50 \
+    --save_total_limit 2 \
+    --logging_steps 5 \
+    --max_length 2048 \
+    --output_dir output \
+    --warmup_ratio 0.05 \
+    --dataloader_num_workers 4 \
+    --deepspeed zero2
+</code></pre>
+<p>要点：
+- <code>ENABLE_AUDIO_OUTPUT=1</code> 才会训练/启用语音输出；显存不够时设为 0（官方注释：用 zero3 时设 0）。
+- <code>freeze_vit=true</code>、<code>freeze_aligner=true</code>：只训 LLM 侧 LoRA，视觉编码器与对齐层不动。
+- <code>target_modules=all-linear</code>：所有线性层挂 LoRA；rank 8 / alpha 32 是官方默认的轻量配置。
+- 数据是四模态混采：文本、OCR 图像、ASR 语音、视频问答，各 2000 条。</p>
+<h4 id="532-qwen25-omni-7b-grpo450gib">5.3.2 Qwen2.5-Omni-7B GRPO（4×50GiB）</h4>
+<pre><code class="language-bash">MAX_PIXELS=1003520 \
+NPROC_PER_NODE=4 \
+ENABLE_AUDIO_OUTPUT=1 \
+CUDA_VISIBLE_DEVICES=0,1,2,3 \
+swift rlhf \
+    --rlhf_type grpo \
+    --model Qwen/Qwen2.5-Omni-7B \
+    --reward_funcs external_r1v_acc format \
+    --reward_weights 1 0.5 \
+    --tuner_type lora \
+    --lora_rank 8 \
+    --lora_alpha 32 \
+    --target_modules all-linear \
+    --torch_dtype bfloat16 \
+    --dataset lmms-lab/multimodal-open-r1-8k-verified#1000 \
+    --external_plugins examples/train/grpo/plugin/plugin.py \
+    --max_completion_length 2048 \
+    --num_train_epochs 1 \
+    --per_device_train_batch_size 2 \
+    --learning_rate 1e-5 \
+    --num_generations 8 \
+    --temperature 1. \
+    --top_p 0.99 \
+    --max_length 8192 \
+    --deepspeed zero2
+</code></pre>
+<p>要点：RL 阶段学习率降到 1e-5（SFT 是 1e-4）；<code>num_generations=8</code> 是 GRPO 的组采样；奖励是「答案正确性 + 格式」两项加权。</p>
+<h4 id="533-qwen3-omni-30b-a3b-lora-sft260gibzero3">5.3.3 Qwen3-Omni-30B-A3B LoRA SFT（2×60GiB，zero3）</h4>
+<pre><code class="language-bash">NPROC_PER_NODE=2 \
+IMAGE_MAX_TOKEN_NUM=1024 \
+VIDEO_MAX_TOKEN_NUM=128 \
+FPS_MAX_FRAMES=12 \
+CUDA_VISIBLE_DEVICES=0,1 \
+swift sft \
+    --model Qwen/Qwen3-Omni-30B-A3B-Instruct \
+    --dataset 'AI-ModelScope/alpaca-gpt4-data-zh#10000' \
+              'AI-ModelScope/LaTeX_OCR:human_handwrite#5000' \
+              'swift/VideoChatGPT:Generic#2000' \
+              'speech_asr/speech_asr_aishell1_trainsets:validation#5000' \
+    --tuner_type lora \
+    --torch_dtype bfloat16 \
+    --per_device_train_batch_size 8 \
+    --attn_impl flash_attn \
+    --experts_impl grouped_mm \
+    --learning_rate 1e-4 \
+    --lora_rank 8 \
+    --lora_alpha 32 \
+    --target_modules all-linear \
+    --freeze_vit true \
+    --freeze_aligner true \
+    --padding_free true \
+    --gradient_checkpointing true \
+    --max_length 4096 \
+    --deepspeed zero3
+</code></pre>
+<p>要点：MoE 模型要加 <code>--experts_impl grouped_mm</code>；zero3 + gradient checkpointing 才能把 30B-A3B 塞进 2×60GiB；<code>IMAGE_MAX_TOKEN_NUM</code> / <code>VIDEO_MAX_TOKEN_NUM</code> 控制视觉 token 预算。</p>
+<h4 id="534-megatron-275gib">5.3.4 Megatron 全参（2×75GiB）</h4>
+<pre><code class="language-bash">PYTORCH_CUDA_ALLOC_CONF='expandable_segments:True' \
+ENABLE_AUDIO_OUTPUT=0 \
+NPROC_PER_NODE=2 \
+MAX_PIXELS=1003520 \
+VIDEO_MAX_PIXELS=50176 \
+FPS_MAX_FRAMES=12 \
+CUDA_VISIBLE_DEVICES=0,1 \
+megatron sft \
+    --model Qwen/Qwen2.5-Omni-7B \
+    --tensor_model_parallel_size 2 \
+    --sequence_parallel true \
+    --packing true \
+    --freeze_llm false \
+    --freeze_vit true \
+    --freeze_aligner true \
+    --micro_batch_size 1 \
+    --global_batch_size 4 \
+    --recompute_granularity full \
+    --lr 1e-5 \
+    --num_train_epochs 1 \
+    --max_length 4096
+</code></pre>
+<p>要点：全参 + TP=2 + sequence parallel + packing；学习率 1e-5（比 LoRA 的 1e-4 低一个量级）。</p>
+<h4 id="535">5.3.5 任务适配：音频分类（单卡）</h4>
+<pre><code class="language-bash">CUDA_VISIBLE_DEVICES=0 \
+MAX_PIXELS=1003520 \
+swift sft \
+    --model Qwen/Qwen2.5-Omni-3B \
+    --tuner_type lora \
+    --dataset 'tany0699/garbage265#20000' \
+    --num_labels 265 \
+    --task_type seq_cls \
+    --use_chat_template true \
+    --lora_rank 8 \
+    --learning_rate 1e-4 \
+    --max_length 2048
+</code></pre>
+<p>要点：omni 模型可以直接当音频分类器用（<code>task_type seq_cls</code> + <code>num_labels</code>）；这类任务不需要语音输出，<code>ENABLE_AUDIO_OUTPUT</code> 保持关闭即可。</p>
+<h3 id="54-llama-factoryminicpm-o-lora">5.4 LLaMA-Factory：MiniCPM-o 的 LoRA / 全参</h3>
+<p>MiniCPM-o 官方文档给了 LLaMA-Factory 的完整配置。LoRA：</p>
+<pre><code class="language-yaml">### model
+model_name_or_path: openbmb/MiniCPM-o-2_6
+trust_remote_code: true
+
+### method
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_target: q_proj,v_proj
+
+### dataset
+dataset: mllm_audio_demo   # 音频用 mllm_audio_demo；图像/视频用 mllm_demo / mllm_video_demo
+template: minicpm_o
+cutoff_len: 3072
+max_samples: 1000
+preprocessing_num_workers: 16
+
+### train
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 1
+learning_rate: 1.0e-5
+num_train_epochs: 20.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+bf16: true
+</code></pre>
+<p>全参：</p>
+<pre><code class="language-yaml">### model
+model_name_or_path: openbmb/MiniCPM-o-2_6
+trust_remote_code: true
+freeze_vision_tower: true
+flash_attn: fa2
+
+### method
+stage: sft
+do_train: true
+finetuning_type: full
+deepspeed: configs/deepspeed/ds_z2_config.json
+
+### train
+per_device_train_batch_size: 2
+learning_rate: 1.0e-5
+num_train_epochs: 20.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+bf16: true
+</code></pre>
+<p>要点：LoRA 只挂 <code>q_proj,v_proj</code>（比 ms-swift 的 all-linear 保守）；全参时 <code>freeze_vision_tower: true</code> 冻住视觉塔；音频数据用 <code>mllm_audio_demo</code>，模板必须是 <code>minicpm_o</code>。</p>
+<h3 id="55-minicpm-o-lora">5.5 MiniCPM-o 官方脚本：LoRA + 部分解冻</h3>
+<pre><code class="language-bash">GPUS_PER_NODE=8
+MODEL=&quot;openbmb/MiniCPM-o-2_6&quot;
+LLM_TYPE=&quot;qwen&quot;
+MODEL_MAX_Length=2048   # 多图 SFT 时改 4096
+
+torchrun --nproc_per_node $GPUS_PER_NODE finetune.py \
+    --model_name_or_path $MODEL \
+    --llm_type $LLM_TYPE \
+    --data_path $DATA \
+    --eval_data_path $EVAL_DATA \
+    --remove_unused_columns false \
+    --label_names &quot;labels&quot; \
+    --prediction_loss_only false \
+    --bf16 false \
+    --fp16 true \
+    --do_train \
+    --do_eval \
+    --tune_vision true \
+    --tune_llm false \
+    --use_lora true \
+    --lora_target_modules &quot;llm\..*layers\.\d+\.self_attn\.(q_proj|k_proj|v_proj|o_proj)&quot; \
+    --model_max_length $MODEL_MAX_Length \
+    --max_slice_nums 9 \
+    --max_steps 10000 \
+    --eval_steps 1000 \
+    --output_dir output/output__lora
+</code></pre>
+<p>要点：
+- <code>--tune_vision true</code> + <code>--tune_llm false</code>：训视觉侧、冻 LLM——与 ms-swift 的 <code>freeze_vit=true</code> 正好相反。选哪个取决于「你要改理解还是改表达」。
+- <code>--lora_target_modules</code> 用正则精确到 <code>self_attn</code> 的四个投影；不是 all-linear。
+- 官方注释：不想训视觉编码器时加 <code>--tune_vision false</code>。</p>
+<h3 id="56-schema">5.6 数据格式：三种主流 schema</h3>
+<p><strong>ChatML（Qwen 系）</strong>：</p>
+<pre><code>&lt;|im_start|&gt;user
+&lt;|vision_start|&gt;Video.mp4 [Two people are talking in the video]&lt;|vision_end|&gt;What are the people in the video saying?&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+Both pictures are of SpongeBob SquarePants. The person in the red clothes says, &quot;Hello, how's the weather today?&quot;&lt;|im_end|&gt;
+</code></pre>
+<p><strong>LLaMA-Factory messages JSON</strong>：</p>
+<pre><code class="language-json">[
+  {
+    &quot;messages&quot;: [
+      {&quot;content&quot;: &quot;&lt;audio&gt;What's that sound?&quot;, &quot;role&quot;: &quot;user&quot;},
+      {&quot;content&quot;: &quot;It is the sound of glass shattering.&quot;, &quot;role&quot;: &quot;assistant&quot;}
+    ],
+    &quot;audios&quot;: [&quot;mllm_demo_data/1.mp3&quot;]
+  }
+]
+</code></pre>
+<p><strong>MiniCPM-o conversations JSON</strong>：</p>
+<pre><code class="language-json">[
+  {
+    &quot;id&quot;: &quot;0&quot;,
+    &quot;image&quot;: &quot;path/to/image_0.jpg&quot;,
+    &quot;conversations&quot;: [
+      {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;&lt;image&gt;\nHow many desserts are on the white plate?&quot;},
+      {&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: &quot;There are three desserts on the white plate.&quot;}
+    ]
+  }
+]
+</code></pre>
+<p>要点：
+- 占位符决定特征插入位置；不写 <code>&lt;image&gt;</code> 时，图像默认放在对话最前面。
+- 多图用 <code>&lt;image_XX&gt;</code>；多音频/多视频按框架约定命名。
+- 音频输出训练需要目标语音 token 或参考音频，不能只给文本标签。</p>
+<h3 id="57">5.7 显存预算（官方脚本口径）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>模型</th>
+<th>方法</th>
+<th>官方标注显存</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LoRA SFT（四模态）</td>
+<td>Qwen2.5-Omni-7B</td>
+<td>LoRA all-linear + zero2</td>
+<td>4×35GB</td>
+</tr>
+<tr>
+<td>GRPO</td>
+<td>Qwen2.5-Omni-7B</td>
+<td>LoRA + zero2</td>
+<td>4×50GiB</td>
+</tr>
+<tr>
+<td>LoRA SFT</td>
+<td>Qwen3-Omni-30B-A3B</td>
+<td>LoRA + zero3</td>
+<td>2×60GiB</td>
+</tr>
+<tr>
+<td>Megatron 全参</td>
+<td>Qwen2.5-Omni-7B</td>
+<td>TP=2 + sequence parallel</td>
+<td>2×75GiB</td>
+</tr>
+<tr>
+<td>音频分类</td>
+<td>Qwen2.5-Omni-3B</td>
+<td>LoRA</td>
+<td>单卡（未标注）</td>
+</tr>
+</tbody>
+</table></div>
+<p>这些数字是「能跑起来」的下限，不是「跑得快」的推荐值。实际训练要把 <code>MAX_PIXELS</code>、<code>VIDEO_MAX_PIXELS</code>、<code>FPS_MAX_FRAMES</code> 一起调小，否则视觉 token 会先把显存吃满。</p>
+<h3 id="58">5.8 微调避坑清单</h3>
+<ol>
+<li><strong>不要把 <code>ENABLE_AUDIO_OUTPUT=1</code> 和 zero3 一起用</strong>（ms-swift 官方注释明确要求 zero3 时设 0）。</li>
+<li><strong>不要只改 rank 不改 target_modules</strong>：<code>all-linear</code> 与 <code>q_proj,v_proj</code> 的效果差一个量级；先确认框架默认值。</li>
+<li><strong>不要用全参微调去修音色</strong>：音色是表达侧的事，动 Thinker 会把理解能力带偏；只训 Talker/speech decoder。</li>
+<li><strong>不要拿文本 SFT 数据直接做语音 SFT</strong>：先做口语化改写（填充词、去列表、缩短），否则输出是朗读腔。</li>
+<li><strong>不要忽略 packing</strong>：omni 样本长度差异极大（30 秒音频 vs 30 分钟音频），不 packing 会浪费一半显存；但 packing 后要检查 attention mask 是否按样本隔离。</li>
+<li><strong>不要用单一 WER 判断微调成功</strong>：WER 降了但音色/韵律崩了，是典型的「过度优化可懂度」；要同时看主观音质与说话人相似度。</li>
+<li><strong>不要在小数据上训太多 epoch</strong>：MiniCPM-o 官方 LoRA 配置是 20 epoch、1000 样本，这是 demo 规模；真实领域数据通常 1–3 epoch 足够。</li>
+<li><strong>不要忘了冻结对齐层</strong>：<code>freeze_aligner=true</code> 是 ms-swift omni 示例的默认；解冻 aligner 会让模态投影漂移，表现为「训练集好、验证集崩」。</li>
+</ol>
+<hr />
+<h2 id="_5">第六章 十三个模型案例卡</h2>
+<blockquote>
+<p>每张卡只写「训练/微调相关」的事实，架构细节从简。引用编号见第十章。</p>
+</blockquote>
+<h3 id="61-qwen25-omniarxiv250320215">6.1 Qwen2.5-Omni（arXiv:2503.20215）</h3>
+<ul>
+<li><strong>架构</strong>：Thinker（Qwen2.5）+ Talker（双轨自回归）+ 滑动窗口 DiT + BigVGAN；TMRoPE 做音视频时间对齐；视觉编码器来自 Qwen2.5-VL（675M），音频编码器来自 Qwen2-Audio/Whisper-large-v3。</li>
+<li><strong>预训练 3 阶段</strong>：① 冻 LLM，分别训视觉/音频 encoder（先 adapter 再 encoder）；② 全解冻，800B 图像/视频 + 300B 音频 + 100B 视频含音频；③ 序列 8k → 32k。</li>
+<li><strong>后训练</strong>：Thinker 一段指令微调（ChatML 四类对话）；Talker 三段（ICL 续写 → DPO（WER + 标点停顿）→ 多说话人指令微调）。</li>
+<li><strong>微调要点</strong>：ms-swift 官方示例 rank 8 / alpha 32 / all-linear / freeze_vit / freeze_aligner；7B LoRA 四模态 4×35GB。</li>
+<li><strong>一句话</strong>：开源 omni 里训练配方写得最完整的一篇，适合作为复现基线。</li>
+</ul>
+<h3 id="62-qwen3-omniarxiv250917765">6.2 Qwen3-Omni（arXiv:2509.17765）</h3>
+<ul>
+<li><strong>架构</strong>：Thinker/Talker 都升级为 MoE（30B-A3B）；AuT 音频编码器（0.6B，20M 小时监督音频，12.5 Hz）；Talker 多码本 + MTP 残差码本；Code2Wav 用因果 ConvNet 取代 DiT；首包延迟理论值 234 ms；支持 119 种文本语言、19 种语音理解、10 种语音生成。</li>
+<li><strong>预训练 3 阶段</strong>：① 冻 LLM，encoder 与 adapter <strong>分开</strong>训（明确放弃联合训）；② 约 2T tokens（文本 0.57T / 音频 0.77T / 图像 0.82T / 视频 0.05T / 视频-音频 0.05T）；③ 8k → 32k。</li>
+<li><strong>后训练</strong>：Thinker 三段（轻量 SFT → 强到弱蒸馏（off-policy + on-policy KL）→ GSPO）；Talker 四段（大规模语音 → CPT + 长上下文 → 多语 DPO → 说话人微调）。</li>
+<li><strong>微调要点</strong>：ms-swift 官方 zero3 示例 2×60GiB；<code>--experts_impl grouped_mm</code>；<code>IMAGE_MAX_TOKEN_NUM=1024</code>、<code>VIDEO_MAX_TOKEN_NUM=128</code>。</li>
+<li><strong>一句话</strong>：2026 年 omni 训练的「LLM 化」样本——蒸馏与 RL 的完整度已经对齐纯文本 LLM。</li>
+</ul>
+<h3 id="63-minicpm-o-45arxiv260427393">6.3 MiniCPM-o 4.5（arXiv:2604.27393）</h3>
+<ul>
+<li><strong>架构</strong>：9B；Whisper Medium（0.3B）音频编码器，50 tokens/s → MLP 5× 压缩 → 10 tokens/s；Qwen3-8B 主干；0.3B Llama 语音 token 解码器 + 流式 flow matching；全部组件 token 级可微连接。</li>
+<li><strong>预训练</strong>：① 语音预训练（冻结预训练组件，只训 audio projector / LLM-to-speech projector / speech decoder）；② 联合预训练（全解冻；不同模态组合分配到不同 data-parallel rank，保证每步数据比例固定）；③ SFT 两段（大规模指令 → 高质量人工标注）；④ RL（长度奖励 + 通用奖励；前 480 步不加长度奖励）。</li>
+<li><strong>数据</strong>：数百万小时无监督语音；full-duplex 数据带时间戳；TAIL 监督（按文本 token 起止时间分 chunk，最后几个 token 的语音延到下一 chunk 做 look-ahead）。</li>
+<li><strong>微调要点</strong>：官方 finetune 脚本 <code>--tune_vision true --tune_llm false</code>（训视觉、冻 LLM），LoRA 正则只挂 self_attn 四个投影；LLaMA-Factory 用 <code>template: minicpm_o</code>。</li>
+<li><strong>一句话</strong>：第一个把「全双工 + 时间对齐」写进训练目标的 9B omni，边缘设备 &lt;12GB RAM 可跑。</li>
+</ul>
+<h3 id="64-baichuan-omni-15arxiv250115368">6.4 Baichuan-Omni-1.5（arXiv:2501.15368）</h3>
+<ul>
+<li><strong>架构</strong>：7B LLM；Baichuan-Audio-Tokenizer（语义 + 声学）；独立 audio head（3 层 depth transformer + 8 个分类头）；文本与音频 token 交替生成，用特殊 token 切换模态。</li>
+<li><strong>预训练 4 阶段</strong>：① 图像-文本（300B 样本；S1 冻 LLM+ViT 只训 projector，lr 1e-3；S2 解冻，LLM/projector 1e-5、ViT 1e-6，纯文本占 40%）；② 图像-音频-文本（887k 小时；S1 冻 LLM/视觉/tokenizer，只训 audio embedding + head，lr 1e-4；S2 除视觉 encoder 与 tokenizer 外全训，lr 1e-5，音频/图像/文本 = 0.2/0.4/0.4）；③ omni 预训练（图像-音频-文本 + 视频-音频-文本，64k 上下文，lr 4e-6）；④ SFT（约 17M 多模态指令对；4.1 冻 audio head 做理解，4.2 只开 audio head + embedding 做语音生成）。</li>
+<li><strong>微调要点</strong>：阶段化冻结策略非常清晰，适合做「分阶段解冻」的模板；audio head 独立开关，方便只做理解或只做生成。</li>
+<li><strong>一句话</strong>：把「模态冲突」拆成四个阶段解决的工程范本。</li>
+</ul>
+<h3 id="65-step-audio-2arxiv250716632">6.5 Step-Audio 2（arXiv:2507.16632）</h3>
+<ul>
+<li><strong>架构</strong>：音频编码器 25 Hz（全程冻结）+ adaptor 2× 下采样 → 12.5 Hz；CosyVoice 2 tokenizer；Flow Matching + HiFi-GAN 声码器；RAG + 工具调用（web search / audio search）。</li>
+<li><strong>预训练</strong>：1.356T tokens、21 天。① 100B ASR tokens 对齐 adaptor（encoder + LLM 冻结，12K steps，seq 8192，lr 1e-4 → 2e-5）；② 扩 6.6K 音频 token，128B 文本 + 128B 音频（TTS 80B / S2S 32B / 交错 16B），seq 16,384，LLM/adaptor/embedding/output 分别 2e-5/5e-5/5e-5/4e-5；③ 800B 主预训练（文本 400B；ASR 42B、TTS 120B、S2T 8B、T2S 30B、S2T 续写 5B、话语级交错 45B、S2S 150B），lr 2e-5；④ 200B cooldown。</li>
+<li><strong>后训练</strong>：SFT 冷启动推理数据 → PPO 60 iter（限制思考长度）→ PPO 120 iter（偏好模型）→ GRPO 400 iter（音频感知）。</li>
+<li><strong>微调要点</strong>：音频编码器永远冻结；adaptor 是唯一在阶段一可训的部件；RL 的学习率比 SFT 低一个量级。</li>
+<li><strong>一句话</strong>：把「推理链长度」当成语音场景的一等公民来优化。</li>
+</ul>
+<h3 id="66-glm-4-voicearxiv241202612">6.6 GLM-4-Voice（arXiv:2412.02612）</h3>
+<ul>
+<li><strong>架构</strong>：GLM-4-9B-Base；12.5 Hz 单码本 tokenizer（175 bps，Whisper-large-v3 加 VQ bottleneck）；flow matching 解码器；「streaming thoughts」模板交替输出文本与语音 token。</li>
+<li><strong>预训练</strong>：1T tokens；固定 30% 文本；455B 语音-文本交错、31B 纯语音、11B ASR+TTS、10T 文本（0.03 epoch）；seq 8192；lr 6e-5 → 6e-6。</li>
+<li><strong>后训练</strong>：高质量多轮口语对话 SFT；回复做口语化改写；语音输出与文本输出交替。</li>
+<li><strong>微调要点</strong>：单码本架构改动最小，适合从纯文本 LLM 快速改造；但音质上限受单码本容量限制。</li>
+<li><strong>一句话</strong>：最「轻」的 omni 改造路线——不改 Transformer 结构，只加 tokenizer 与解码器。</li>
+</ul>
+<h3 id="67-vita-15arxiv250101957">6.7 VITA-1.5（arXiv:2501.01957）</h3>
+<ul>
+<li><strong>架构</strong>：InternViT-300M 视觉编码器 + 语音编码器（CTC 训练）+ 语音解码器；三阶段训练。</li>
+<li><strong>训练 3 阶段</strong>：① 视觉-语言（1.1 只训 visual adapter；1.2 训 encoder+adapter+LLM；1.3 视觉 SFT）；② 音频输入（2.1 用 11,000 小时语音-转写，先 CTC 训 encoder 再训 adapter；2.2 音频 SFT，约一半文本问题替换为 TTS 语音，加 speech/text 分类头）；③ 音频输出（3.1 训 codec，3,000 小时文本-语音；3.2 训 speech decoder）。</li>
+<li><strong>微调要点</strong>：CTC 预训练 speech encoder 是它和 Qwen 系最大的不同；分类头用来区分输入模态。</li>
+<li><strong>一句话</strong>：把「语音编码器先 CTC 对齐、再接 LLM」这条老路走到了极致。</li>
+</ul>
+<h3 id="68-kimi-audioarxiv250418425">6.8 Kimi-Audio（arXiv:2504.18425）</h3>
+<ul>
+<li><strong>架构</strong>：Qwen2.5-7B 初始化；音频 tokenizer = Whisper large-v3 连续特征 + 语义 token 双轨；audio detokenizer = flow matching + BigVGAN；共享 Transformer 层与文本头沿用 LLM 权重，audio head 随机初始化。</li>
+<li><strong>预训练</strong>：585B audio + 585B text tokens，1 epoch；任务权重 1:7:1:1:1:1:2；lr 2e-5 → 2e-6；Whisper 特征提取器前 20% token 冻结，之后解冻。</li>
+<li><strong>后训练</strong>：SFT 约 300K 小时；ASR 数据 2–4 epoch；指令用自然语言（不设特殊任务切换 token）；ASR 造 200 条指令、其他任务 30 条指令随机选；音频/文本指令各造一份随机选。</li>
+<li><strong>微调要点</strong>：SFT 学习率 1e-5 → 1e-6，10% warmup；audio detokenizer 三段（1M 小时预训练 → 0.5–3 s 动态 chunk → 单说话人高质量录音）。</li>
+<li><strong>一句话</strong>：音频 tokenizer 的「语义 + 声学双轨」是它和 GLM-4-Voice 单码本路线的核心区别。</li>
+</ul>
+<h3 id="69-moshiarxiv241000037">6.9 Moshi（arXiv:2410.00037）</h3>
+<ul>
+<li><strong>架构</strong>：Helium 文本主干 + Mimi codec（12.5 Hz，RVQ 8 码本，语义蒸馏进第一层）+ Temporal/Depth 两层 Transformer；双流（用户 + Moshi）建模。</li>
+<li><strong>训练 4 阶段</strong>：① 无监督音频预训练（单流；文本 token 30% 概率 mask；文本-音频延迟随机 -0.6~+0.6 s；1M steps；Temporal 3e-5 / Depth 2e-4；一半 batch 纯文本，双优化器状态；padding 权重降 50%）；② 模拟多流后训练（用 diarization 造两路；100k steps；3e-6 / 5e-5；10% 纯文本）；③ Fisher 真实双人对话微调（10k batches；2e-6 / 4e-6；不做纯文本）；④ 指令微调（30k steps；2e-6；用户流做增益/噪声/回声/混响增强）。</li>
+<li><strong>微调要点</strong>：延迟模式（delay pattern）是双流训练的核心；文本与音频用两个优化器状态，防止文本能力被冲掉。</li>
+<li><strong>一句话</strong>：全双工语音对话的训练配方教科书，延迟与双流的细节最全。</li>
+</ul>
+<h3 id="610-phi-4-multimodalarxiv250301743">6.10 Phi-4-Multimodal（arXiv:2503.01743）</h3>
+<ul>
+<li><strong>架构</strong>：Phi-4-Mini 3.8B；SigLIP-400M 视觉编码器 + 2 层 MLP projector + 视觉 LoRA（370M）；音频编码器 + projector（460M）+ 音频 LoRA（460M，rank 320）；LLM <strong>全程冻结</strong>；模态专用路由器。</li>
+<li><strong>训练</strong>：视觉四阶段（projector 对齐 → 联合视觉预训练 → 生成式 VL SFT（挂 LoRA）→ 多帧训练（冻 ViT，扩到 64k））；语音后训练约 100M 样本，audio encoder 冻结，只训 audio projector + LoRA，lr 1e-4，50k steps；视觉-语音联合训练时冻 LLM/audio encoder/audio projector，只训视觉 LoRA + ViT + projector。</li>
+<li><strong>微调要点</strong>：这是「冻结 LLM + 模态 LoRA」路线的最强证据——纯文本能力完全不变，多模态性能接近全参微调；代价是每个模态一套 LoRA，参数量不小（视觉 370M、音频 460M）。</li>
+<li><strong>一句话</strong>：如果你最怕「微调把文本能力搞坏」，抄 Phi-4 的 MoLoRA。</li>
+</ul>
+<h3 id="611-llama-omni-llama-omni-2arxiv240906666-250502625">6.11 LLaMA-Omni / LLaMA-Omni 2（arXiv:2409.06666 / 2505.02625）</h3>
+<ul>
+<li><strong>架构（1 代）</strong>：Llama-3.1-8B-Instruct + Whisper 编码器 + speech adaptor + 非自回归 CTC speech decoder；文本与语音同时流式输出，首包延迟 236 ms；4 卡 3 天可训完。</li>
+<li><strong>训练（1 代）</strong>：两阶段——① 冻 speech encoder，训 adaptor + LLM（语音指令 → 文本回复）；② 冻 encoder/adaptor/LLM，只训 speech decoder（CTC）。</li>
+<li><strong>架构（2 代）</strong>：LLM + TTS LM + gate fusion + flow matching + vocoder；只靠 200K 多轮语音对话数据训练，不用 ASR/TTS 数据。</li>
+<li><strong>训练（2 代）</strong>：Stage I 分开训 STT 与 TTS；Stage II 冻 encoder/adaptor/LLM，只训 gate fusion + TTS LM。</li>
+<li><strong>微调要点</strong>：数据构造（InstructS2S-200K 的口语化改写）比模型结构更值得抄；训练成本极低（4 卡 3 天）。</li>
+<li><strong>一句话</strong>：证明「不需要海量 ASR/TTS 数据也能做出可用的语音交互」——前提是数据改写做得够好。</li>
+</ul>
+<h3 id="612-olaarxiv250204328">6.12 Ola（arXiv:2502.04328）</h3>
+<ul>
+<li><strong>架构</strong>：Qwen2.5-7B；OryxViT（SigLIP-400M 初始化）；音频 MLP adapter；joint alignment module（local-global attention pooling）。</li>
+<li><strong>训练 3 阶段（渐进式模态对齐）</strong>：① 文本-图像（MLP 对齐 → 大规模预训练 → SFT；解冻全部含 ViT）；② 图像+视频连续训练（冻 ViT；混 0.8M 图像数据保旧能力）；③ 视觉-音频桥接（audio MLP 先用 ASR 任务初始化；混 324k 跨模态 + 1.1M 纯文本-音频 + 400k 图像 + 200k 语音指令图像）。</li>
+<li><strong>效果</strong>：VideoMME 从 63.8%（纯视觉）→ 64.4%（omni 训练后）→ 68.4%（加音频输入），超过用文本字幕的 67.1%。</li>
+<li><strong>微调要点</strong>：阶段三的「audio MLP 先用 ASR 初始化」是低成本桥接音频的实用技巧。</li>
+<li><strong>一句话</strong>：渐进式模态对齐的干净实验，附带「音频比字幕更有信息量」的量化证据。</li>
+</ul>
+<h3 id="613-ming-omniarxiv250609344">6.13 Ming-Omni（arXiv:2506.09344）</h3>
+<ul>
+<li><strong>架构</strong>：Ling MoE + 模态专用路由器（不同模态 token 路由到不同专家）；Qwen2.5 视觉编码器 + Whisper 音频编码器；音频解码器 + Ming-Lite-Uni（图像生成，DiT）。</li>
+<li><strong>训练两阶段</strong>：① 感知（预训练 / 指令微调 / 对齐微调，各分三个子阶段，逐步加任务）；② 生成（TTS 与图像生成并行；<strong>冻结感知 LLM</strong>，只训新增 connector / 多尺度可学习 query / DiT / audio decoder）。</li>
+<li><strong>稳定技巧</strong>：预训练用 step-wise balance，指令微调用 dynamic adaptive balance（按各模态收敛速度动态调 loss 权重）。</li>
+<li><strong>微调要点</strong>：加生成能力时冻结感知主干，是「不破坏理解」的标准做法；模态专用路由器对 MoE omni 有参考价值。</li>
+<li><strong>一句话</strong>：MoE + 模态路由 + 冻结主干加生成头，是「理解与生成解耦」的另一种解法。</li>
+</ul>
+<hr />
+<h2 id="_6">第七章 横向对比</h2>
+<h3 id="71">7.1 训练配方总表</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>参数</th>
+<th>LLM 初始化</th>
+<th>音频编码器</th>
+<th>音频帧率</th>
+<th>语音生成头</th>
+<th>预训练阶段</th>
+<th>后训练阶段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-Omni</td>
+<td>3B / 7B</td>
+<td>Qwen2.5</td>
+<td>Whisper-large-v3</td>
+<td>25 Hz</td>
+<td>Talker 双轨 + DiT + BigVGAN</td>
+<td>3</td>
+<td>Thinker 1 + Talker 3</td>
+</tr>
+<tr>
+<td>Qwen3-Omni</td>
+<td>30B-A3B</td>
+<td>Qwen3 MoE</td>
+<td>AuT 0.6B</td>
+<td>12.5 Hz</td>
+<td>Talker MoE 多码本 + MTP + ConvNet</td>
+<td>3</td>
+<td>Thinker 3 + Talker 4</td>
+</tr>
+<tr>
+<td>MiniCPM-o 4.5</td>
+<td>9B</td>
+<td>Qwen3-8B</td>
+<td>Whisper Medium 0.3B</td>
+<td>10 Hz</td>
+<td>0.3B Llama + flow matching</td>
+<td>2（语音 + 联合）+ SFT + RL</td>
+<td>SFT 2 + RL</td>
+</tr>
+<tr>
+<td>Baichuan-Omni-1.5</td>
+<td>7B</td>
+<td>未报告（7B LLM）</td>
+<td>Baichuan-Audio-Tokenizer</td>
+<td>未报告</td>
+<td>audio head（3 层 depth transformer + 8 头）</td>
+<td>4</td>
+<td>SFT 2 子阶段</td>
+</tr>
+<tr>
+<td>Step-Audio 2</td>
+<td>未报告（少于 130B）</td>
+<td>文本 LLM</td>
+<td>自研（25 Hz，冻结）</td>
+<td>12.5 Hz</td>
+<td>CosyVoice 2 tokenizer + Flow Matching + HiFi-GAN</td>
+<td>4（对齐/扩词/主预训练/cooldown）</td>
+<td>SFT + PPO×2 + GRPO</td>
+</tr>
+<tr>
+<td>GLM-4-Voice</td>
+<td>9B</td>
+<td>GLM-4-9B-Base</td>
+<td>Whisper-large-v3 + VQ</td>
+<td>12.5 Hz</td>
+<td>flow matching</td>
+<td>1（联合语音-文本）</td>
+<td>SFT（streaming thoughts）</td>
+</tr>
+<tr>
+<td>VITA-1.5</td>
+<td>未报告</td>
+<td>未报告</td>
+<td>CTC 语音编码器</td>
+<td>未报告</td>
+<td>codec + speech decoder</td>
+<td>3</td>
+<td>含在 3 阶段内</td>
+</tr>
+<tr>
+<td>Kimi-Audio</td>
+<td>7B</td>
+<td>Qwen2.5-7B</td>
+<td>Whisper-large-v3 双轨</td>
+<td>12.5 Hz</td>
+<td>flow matching + BigVGAN</td>
+<td>1（多任务）</td>
+<td>SFT + detokenizer 3 段</td>
+</tr>
+<tr>
+<td>Moshi</td>
+<td>未报告</td>
+<td>Helium</td>
+<td>Mimi（RVQ 8 层）</td>
+<td>12.5 Hz × 8</td>
+<td>Depth Transformer</td>
+<td>1</td>
+<td>3（多流/Fisher/指令）</td>
+</tr>
+<tr>
+<td>Phi-4-Multimodal</td>
+<td>3.8B + LoRA</td>
+<td>Phi-4-Mini</td>
+<td>自研音频编码器</td>
+<td>12.5 Hz（80 ms）</td>
+<td>无（只做理解）</td>
+<td>视觉 4 阶段 + 语音 2 阶段</td>
+<td>含在阶段内</td>
+</tr>
+<tr>
+<td>LLaMA-Omni</td>
+<td>8B</td>
+<td>Llama-3.1-8B-Instruct</td>
+<td>Whisper</td>
+<td>未报告</td>
+<td>CTC NAR decoder</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>LLaMA-Omni 2</td>
+<td>8B</td>
+<td>Llama-3.1-8B</td>
+<td>Whisper</td>
+<td>未报告</td>
+<td>TTS LM + flow matching + vocoder</td>
+<td>2</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Ola</td>
+<td>7B</td>
+<td>Qwen2.5-7B</td>
+<td>自研 audio MLP</td>
+<td>未报告</td>
+<td>无（只做理解）</td>
+<td>3</td>
+<td>含在 3 阶段内</td>
+</tr>
+<tr>
+<td>Ming-Omni</td>
+<td>未报告</td>
+<td>Ling MoE</td>
+<td>Whisper</td>
+<td>未报告</td>
+<td>audio decoder</td>
+<td>2（感知 + 生成）</td>
+<td>感知 3 子阶段 + 生成</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="72">7.2 微调友好度</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>官方微调支持</th>
+<th>最小可行显存（官方口径）</th>
+<th>冻结建议</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen2.5-Omni</td>
+<td>ms-swift 完整示例（SFT/GRPO/分类/Megatron）</td>
+<td>4×35GB（7B LoRA）</td>
+<td>freeze_vit + freeze_aligner</td>
+<td>生态最全，推荐入门</td>
+</tr>
+<tr>
+<td>Qwen3-Omni</td>
+<td>ms-swift zero3 示例</td>
+<td>2×60GiB（30B-A3B LoRA）</td>
+<td>freeze_vit + freeze_aligner</td>
+<td>MoE 要 grouped_mm</td>
+</tr>
+<tr>
+<td>MiniCPM-o 2.6/4.5</td>
+<td>官方 finetune 脚本 + LLaMA-Factory</td>
+<td>单机多卡（未标注）</td>
+<td>tune_vision true / tune_llm false</td>
+<td>官方脚本偏视觉侧</td>
+</tr>
+<tr>
+<td>Phi-4-Multimodal</td>
+<td>无官方微调脚本（论文配方）</td>
+<td>未报告</td>
+<td>冻 LLM，只训模态 LoRA</td>
+<td>MoLoRA 思路可移植</td>
+</tr>
+<tr>
+<td>GLM-4-Voice</td>
+<td>仓库有推理/训练代码</td>
+<td>未报告</td>
+<td>单码本，改动小</td>
+<td>适合轻量改造</td>
+</tr>
+<tr>
+<td>Kimi-Audio</td>
+<td>仓库有推理/评估</td>
+<td>未报告</td>
+<td>Whisper 前 20% 冻结</td>
+<td>音频任务适配友好</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="_7">第八章 失败模式与避坑清单</h2>
+<p>omni 训练里最常见的失败不是「loss 不降」，而是「某一模态悄悄退化」。以下按发生频率排序。</p>
+<h3 id="81-modality-conflict">8.1 模态冲突（modality conflict）</h3>
+<ul>
+<li><strong>现象</strong>：加音频后视觉 benchmark 掉点，或加视觉后语音 WER 变差。</li>
+<li><strong>根因</strong>：不同模态特征分布差异大，共享 LLM 的梯度互相干扰；同时引入两种新模态时最严重。</li>
+<li><strong>解法</strong>：渐进式注入（Baichuan、VITA、Ola 都是先视觉后音频）；阶段一冻结 LLM；用模态专用路由器（Ming-Omni）或模态专用 LoRA（Phi-4）；动态调整各模态 loss 权重（Ming-Omni 的 dynamic adaptive balance）。</li>
+</ul>
+<h3 id="82-catastrophic-forgetting">8.2 灾难性遗忘（catastrophic forgetting）</h3>
+<ul>
+<li><strong>现象</strong>：微调后领域任务变好，通用文本能力明显下降。</li>
+<li><strong>根因</strong>：全参微调 + 小数据 + 高学习率；语音/视觉梯度覆盖了文本权重。</li>
+<li><strong>解法</strong>：冻 LLM 只训 LoRA（Phi-4）；混纯文本数据（Baichuan 图像阶段 40%、GLM 30%、Kimi 任务权重里文本占大头）；Moshi 用两个优化器状态分别管文本与音频；Qwen3-Omni 在早期预训练就混入多模态数据，让模型「从一开始就习惯」而不是「事后补偿」。</li>
+</ul>
+<h3 id="83-speech-hallucination">8.3 语音幻觉（speech hallucination）</h3>
+<ul>
+<li><strong>现象</strong>：生成的语音与文本回复不一致，或读出不存在的内容。</li>
+<li><strong>根因</strong>：Talker 预训练数据有标签噪声、发音错误；单码本容量不足；长上下文时注意力漂移。</li>
+<li><strong>解法</strong>：Qwen2.5-Omni 用 DPO（WER + 标点停顿）稳；Qwen3-Omni 用 CPT + 高质量数据 + 多语 DPO；Kimi-Audio 的 detokenizer 用高质量单说话人录音做最后微调；Step-Audio 2 用 RAG + 工具调用降低事实性幻觉。</li>
+</ul>
+<h3 id="84-eos">8.4 终止行为异常（EOS / 重复生成）</h3>
+<ul>
+<li><strong>现象</strong>：模型不停说、重复同一句、或过早结束。</li>
+<li><strong>根因</strong>：语音 token 序列没有显式终止监督；多码本/多流解码时 EOS 位置不一致。</li>
+<li><strong>解法</strong>：Dynin-Omni 的经验是「从第二阶段起显式监督 <code>&lt;EOS&gt;</code> token」，显著减少重复并改善终止；Moshi 用 delay pattern 明确每个流的结束位置；训练时对 padding token 降权（Moshi 降 50%）。</li>
+</ul>
+<h3 id="85">8.5 长音频/长视频退化</h3>
+<ul>
+<li><strong>现象</strong>：短音频正常，超过几分钟后 WER 飙升或内容错乱。</li>
+<li><strong>根因</strong>：训练序列长度不足；位置编码外推失败；音频 token 太多挤占上下文。</li>
+<li><strong>解法</strong>：单独的长上下文阶段（Qwen 8k→32k、Baichuan →64k）；提高长音频/长视频在数据中的比例（Qwen3-Omni S3）；降低帧率（12.5 Hz）；分块流式处理（Qwen 的 block-wise streaming、MiniCPM-o 的 chunk-based Whisper）。</li>
+</ul>
+<h3 id="86">8.6 数据噪声与合成数据偏差</h3>
+<ul>
+<li><strong>现象</strong>：模型学会 TTS 的机械腔、不会处理真实口音/背景噪声。</li>
+<li><strong>根因</strong>：合成数据占比过高；TTS 引擎音色单一；ASR 伪标签错误。</li>
+<li><strong>解法</strong>：混真实无监督语音（GLM 700k 小时、MiniCPM-o 数百万小时）；对合成数据做口语化改写（LLaMA-Omni）；用 WER 过滤伪标签；Kimi-Audio 对语音增强数据按 1:1 混原始/增强，避免「去环境声」损害音频理解。</li>
+</ul>
+<h3 id="87">8.7 评估口径错误</h3>
+<ul>
+<li><strong>现象</strong>：论文 A 说 WER 更低，论文 B 说音质更好，无法比较。</li>
+<li><strong>根因</strong>：解码温度、system prompt、任务 prompt、评测集都不同；WER 与 MOS 衡量的是不同东西。</li>
+<li><strong>解法</strong>：分开报「理解」（ASR WER/CER、音频理解准确率）、「生成」（MOS、说话人相似度、WER 回译）、「交互」（首包延迟、打断恢复、长时漂移）。Kimi-Audio 专门开源了评测工具包，就是为了解决口径不统一。</li>
+</ul>
+<h3 id="88">8.8 工程坑</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>坑</th>
+<th>现象</th>
+<th>解法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>packing 破坏样本边界</td>
+<td>loss 异常低、生成乱</td>
+<td>检查 attention mask 是否按样本隔离</td>
+</tr>
+<tr>
+<td>视觉 token 爆显存</td>
+<td>OOM 在第一个 batch</td>
+<td>调小 <code>MAX_PIXELS</code> / <code>VIDEO_MAX_PIXELS</code> / <code>FPS_MAX_FRAMES</code></td>
+</tr>
+<tr>
+<td>zero3 + 音频输出</td>
+<td>训练直接崩</td>
+<td>ms-swift 官方要求 zero3 时 <code>ENABLE_AUDIO_OUTPUT=0</code></td>
+</tr>
+<tr>
+<td>LoRA target 选错</td>
+<td>loss 降但能力不变</td>
+<td>用 <code>all-linear</code> 或确认框架默认 target</td>
+</tr>
+<tr>
+<td>数据占位符缺失</td>
+<td>图像/音频被放到句首，语义错位</td>
+<td>显式写 <code>&lt;image&gt;</code> / <code>&lt;audio&gt;</code> / <code>&lt;video&gt;</code></td>
+</tr>
+<tr>
+<td>多卡数据比例漂移</td>
+<td>每步模态配比不一致</td>
+<td>按 data-parallel rank 分配模态组合（MiniCPM-o 4.5 做法）</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="20262027">第九章 2026–2027 趋势判断</h2>
+<ol>
+<li>
+<p><strong>全双工会成为默认能力，而不是卖点。</strong> MiniCPM-o 4.5 已经把「输入输出共享时间轴」写进训练目标（Omni-Flow + TAIL 监督）；Qwen3-Omni 用 12.5 Hz + MTP + ConvNet 把首包延迟压到 234 ms。下一步的竞争点是「打断恢复」与「长时一致性」，而不是「能不能说话」。</p>
+</li>
+<li>
+<p><strong>训练会进一步「LLM 化」。</strong> Qwen3-Omni 的 SFT → 蒸馏 → GSPO 已经和纯文本 LLM 的后训练同构；Step-Audio 2 的 PPO/GRPO、MiniCPM-o 4.5 的 RL 都在把 RL 引入 omni。未来 omni 的论文会越来越少讲「架构」，越来越多讲「数据配比 + 奖励设计」。</p>
+</li>
+<li>
+<p><strong>端到端可微会取代「拼接式」流水线。</strong> MiniCPM-o 4.5 把编码器 → LLM → 语音解码器全部做成 token 级可微；Phi-4 用 LoRA 做「冻结 LLM + 可插拔模态」。两条路线的共同点是「不再有不可训练的中间模块」（如独立的 ASR/TTS）。</p>
+</li>
+<li>
+<p><strong>单码本 vs 多码本的争论会以「场景」收尾。</strong> 单码本（GLM-4-Voice）适合低比特率、低延迟、轻量改造；多码本 + MTP（Qwen3-Omni）适合高保真、副语言丰富。不会有一方消灭另一方，而是按产品形态分叉。</p>
+</li>
+<li>
+<p><strong>音频 tokenizer 会成为独立赛道。</strong> Qwen3-Omni 花 20M 小时从零训 AuT；Kimi-Audio 用「语义 + 声学双轨」；GLM-4-Voice 用 Whisper + VQ。tokenizer 的质量直接决定 omni 的上限——「表示决定上限」这条在 any-to-any 调研里已经出现过，在 omni 上同样成立。</p>
+</li>
+<li>
+<p><strong>微调会越来越「模块化」。</strong> Phi-4 的 MoLoRA 证明「冻结 LLM + 每模态 LoRA」可行；ms-swift / LLaMA-Factory 已经把 omni 微调做成配置项。未来的微调不再是「调一个模型」，而是「选一组模块 + 配数据比例」。</p>
+</li>
+<li>
+<p><strong>评测会从「单点分数」转向「能力矩阵」。</strong> 理解、生成、交互、效率四个维度必须分开；只看 WER 或只看 MOS 都会误导。Kimi-Audio 的评测工具包、OmniEval 这类 benchmark 是起点，但还缺「长时交互」与「副语言一致性」的标准。</p>
+</li>
+</ol>
+<hr />
+<h2 id="_8">第十章 参考文献与数据来源</h2>
+<h3 id="101">10.1 论文</h3>
+<ol>
+<li>Qwen2.5-Omni Technical Report. arXiv:2503.20215.</li>
+<li>Qwen3-Omni Technical Report. arXiv:2509.17765.</li>
+<li>MiniCPM-o 4.5: Towards Real-Time Full-Duplex Omni-Modal Interaction. arXiv:2604.27393.</li>
+<li>Baichuan-Omni-1.5 Technical Report. arXiv:2501.15368.</li>
+<li>Step-Audio 2 Technical Report. arXiv:2507.16632.</li>
+<li>GLM-4-Voice: Towards Intelligent and Human-Like End-to-End Spoken Chatbot. arXiv:2412.02612.</li>
+<li>VITA-1.5: Towards GPT-4o Level Real-Time Vision and Speech Interaction. arXiv:2501.01957.</li>
+<li>Kimi-Audio Technical Report. arXiv:2504.18425.</li>
+<li>Moshi: a speech-text foundation model for real-time dialogue. arXiv:2410.00037.</li>
+<li>Phi-4-Mini Technical Report: Compact yet Powerful Multimodal Language Models via Mixture-of-LoRAs. arXiv:2503.01743.</li>
+<li>LLaMA-Omni: Seamless Speech Interaction with Large Language Models. arXiv:2409.06666.</li>
+<li>LLaMA-Omni 2: LLM-based Real-time Spoken Chatbot with Autoregressive Streaming Speech Synthesis. arXiv:2505.02625.</li>
+<li>Ola: Pushing the Frontiers of Omni-Modal Language Model. arXiv:2502.04328.</li>
+<li>Ming-Omni: A Unified Multimodal Model for Perception and Generation. arXiv:2506.09344.</li>
+</ol>
+<h3 id="102">10.2 官方仓库与微调脚本</h3>
+<ol start="15">
+<li>modelscope/ms-swift：<code>examples/train/multimodal/omni/sft.sh</code>、<code>examples/train/grpo/qwen2_5_omni/grpo.sh</code>、<code>examples/models/qwen3_omni/zero3.sh</code>、<code>examples/megatron/multimodal/omni/dense.sh</code>、<code>examples/train/seq_cls/qwen2_5_omni/sft.sh</code>。</li>
+<li>OpenBMB/MiniCPM-o：<code>finetune/finetune_lora.sh</code>、<code>finetune/finetune_ds.sh</code>、<code>finetune/readme.md</code>、<code>docs/swift_train_and_infer.md</code>、<code>docs/llamafactory_train_and_infer.md</code>。</li>
+<li>hiyouga/LLaMA-Factory：MiniCPM-o 模板与 <code>mllm_audio_demo</code> 数据集。</li>
+</ol>
+<h3 id="103">10.3 数据来源与核验</h3>
+<ul>
+<li>论文原文通过 arXiv HTML 版本获取（<code>https://arxiv.org/html/&lt;id&gt;</code>），训练章节逐段核对。</li>
+<li>微调命令通过 GitHub API 读取仓库文件原文（base64 解码），未做改写。</li>
+<li>所有数字在正文中标注来源；未报告项写「未报告」。</li>
+</ul>
+<h3 id="104">10.4 本报告不覆盖的内容</h3>
+<ul>
+<li>闭源模型（GPT-4o、Gemini）的训练细节：未公开，不推测。</li>
+<li>视频生成/图像生成 omni（如 Emu3.5、AR-Omni）：属于 any-to-any 的另一条线，本报告只在架构对比时提及。</li>
+<li>具体 benchmark 分数排名：评测口径不可比，不做排名。</li>
+</ul>
+<hr />
+<div class="appendix"><h2 id="a">附录 A 一页速查</h2>
+<p><strong>如果你要……</strong></p>
+<ul>
+<li><strong>从零训一个 omni</strong>：抄 Qwen3-Omni 的三阶段（encoder 与 adapter 分开对齐 → 2T 混合预训练 → 32k 长上下文）+ Talker 四阶段（大规模语音 → CPT → DPO → 说话人微调）。</li>
+<li><strong>把现有 LLM 改造成 omni</strong>：抄 GLM-4-Voice（单码本 tokenizer + flow matching + 30% 文本混训）或 LLaMA-Omni（Whisper + adaptor + CTC decoder，两阶段，4 卡 3 天）。</li>
+<li><strong>微调一个 omni 做领域任务</strong>：ms-swift LoRA（<code>freeze_vit=true</code>、<code>freeze_aligner=true</code>、<code>all-linear</code>、rank 8 / alpha 32），学习率 1e-4，1–3 epoch。</li>
+<li><strong>微调音色</strong>：只训 Talker/speech decoder，冻结 Thinker；参考 Qwen 的 speaker fine-tuning 或 Kimi-Audio 的 detokenizer 三段式。</li>
+<li><strong>最怕文本能力退化</strong>：抄 Phi-4 的 MoLoRA——冻 LLM，每个模态一套 LoRA + 路由器。</li>
+<li><strong>做全双工实时交互</strong>：抄 MiniCPM-o 4.5 的 Omni-Flow + TAIL 监督；音频帧率压到 10–12.5 Hz；首包延迟目标 &lt;300 ms。</li>
+</ul></div>
+  </main>
+</div>
+<footer class="footer">
+  <div class="footer-inner">
+    <div>Omni 模型训练与微调方法调研 · 2026-11-27</div>
+    <div>数据来源：arXiv 论文原文 + ms-swift / LLaMA-Factory / MiniCPM-o 官方仓库</div>
+  </div>
+</footer>
+<script>
+const bar = document.getElementById('progress');
+addEventListener('scroll', () => {
+  const h = document.documentElement;
+  const max = h.scrollHeight - h.clientHeight;
+  bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + '%';
+}, {passive: true});
+</script>
+</body>
+</html>

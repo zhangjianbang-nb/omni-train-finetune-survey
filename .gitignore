@@ -1,0 +1,9 @@
+# 原始抓取与中间产物（体积大、非交付物）
+sources/
+docs/
+shots/
+*.bak*
+node_modules/
+.DS_Store
+diag.js
+extract_text.py
